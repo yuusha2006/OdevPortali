@@ -28,7 +28,8 @@
                         </li>
                         @if (User.IsInRole("Ogrenci"))
                         {
-                            @* Öğrenci sayfaları sonraki adımda eklenecek *@
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Ogrenci" asp-action="Derslerim">Derslerim</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Ogrenci" asp-action="Odevler">Ödevlerim</a></li>
                         }
                     </ul>
                     <ul class="navbar-nav">
@@ -67,6 +68,16 @@
     </header>
 
     <main role="main" class="container py-4 flex-grow-1">
+        @if (TempData["Basari"] is string basari)
+        {
+            <div class="alert alert-success alert-dismissible fade show">@basari
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button></div>
+        }
+        @if (TempData["Hata"] is string hata)
+        {
+            <div class="alert alert-danger alert-dismissible fade show">@hata
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button></div>
+        }
         @RenderBody()
     </main>
 
@@ -77,6 +88,7 @@
         </div>
     </footer>
 
+    @Html.AntiForgeryToken()
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

@@ -1,0 +1,49 @@
+@model OgrenciOdevlerViewModel
+@{
+    ViewData["Title"] = "Ödevlerim";
+    var sekmeler = new[] { ("hepsi", "Tümü"), ("bekleyen", "Bekleyen"), ("teslim", "Teslim edilen"), ("kacan", "Kaçırılan") };
+    var dersId = Context.Request.Query["dersId"].ToString();
+}
+<h1 class="h4 mb-3"><i class="bi bi-file-earmark-text me-2"></i>Ödevlerim</h1>
+
+<ul class="nav nav-pills mb-4">
+    @foreach (var (kod, ad) in sekmeler)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(Model.Filtre == kod ? "active" : "")" asp-action="Odevler" asp-route-filtre="@kod"
+               asp-route-dersId="@(string.IsNullOrEmpty(dersId) ? null : dersId)">@ad</a>
+        </li>
+    }
+</ul>
+
+@if (!Model.Odevler.Any())
+{
+    <p class="text-muted text-center py-5">Bu filtrede ödev yok.</p>
+}
+else
+{
+    <div class="list-group shadow-sm">
+        @foreach (var x in Model.Odevler)
+        {
+            var kalan = x.Odev.TeslimTarihi - DateTime.Now;
+            <a asp-action="Odev" asp-route-id="@x.Odev.Id" class="list-group-item list-group-item-action py-3">
+                <div class="d-flex flex-wrap justify-content-between gap-2">
+                    <div>
+                        <span class="badge text-bg-light border me-1">@x.Odev.Ders.Kod</span>
+                        <strong>@x.Odev.Baslik</strong>
+                        <div class="small text-muted mt-1">
+                            <i class="bi bi-calendar-event me-1"></i>Son teslim: @x.Odev.TeslimTarihi.ToString("dd.MM.yyyy HH:mm")
+                            @if (kalan.TotalSeconds > 0 && x.Teslim is null)
+                            {
+                                <span class="ms-2 @(kalan.TotalHours < 24 ? "text-danger fw-semibold" : "")">
+                                    (@(kalan.TotalDays >= 1 ? $"{(int)kalan.TotalDays} gün kaldı" : $"{(int)kalan.TotalHours} saat kaldı"))
+                                </span>
+                            }
+                        </div>
+                    </div>
+                    <div class="align-self-center"><partial name="_OdevDurumRozeti" model="x" /></div>
+                </div>
+            </a>
+        }
+    </div>
+}

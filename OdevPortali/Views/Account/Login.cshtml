@@ -8,11 +8,6 @@
             <div class="card-body p-4">
                 <h1 class="h4 mb-4 text-center"><i class="bi bi-box-arrow-in-right me-2"></i>Giriş Yap</h1>
 
-                @if (TempData["Basari"] is string basari)
-                {
-                    <div class="alert alert-success">@basari</div>
-                }
-
                 <form asp-action="Login" method="post">
                     <input type="hidden" asp-for="ReturnUrl" />
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
