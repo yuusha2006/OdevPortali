@@ -1,0 +1,82 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using OdevPortali.Data;
+using OdevPortali.Models.Entities;
+using OdevPortali.Repositories.Abstract;
+using OdevPortali.Repositories.Concrete;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ---------- MVC ----------
+builder.Services.AddControllersWithViews();
+
+// ---------- Veritabanı (SQL Server, Code-First) ----------
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// ---------- Repository + Unit of Work ----------
+builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+builder.Services.AddScoped<IKullaniciRepository, KullaniciRepository>();
+builder.Services.AddScoped<IDersRepository, DersRepository>();
+builder.Services.AddScoped<IOdevRepository, OdevRepository>();
+builder.Services.AddScoped<ITeslimRepository, TeslimRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+// Şifre hash'leme (Identity'nin PBKDF2 hasher'ı, Identity altyapısı olmadan)
+builder.Services.AddScoped<IPasswordHasher<Kullanici>, PasswordHasher<Kullanici>>();
+
+// ---------- Cookie tabanlı kimlik doğrulama ----------
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";
+        options.LogoutPath = "/Account/Logout";
+        options.AccessDeniedPath = "/Account/AccessDenied";
+        options.Cookie.Name = "OdevPortali.Auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.ExpireTimeSpan = TimeSpan.FromHours(2);
+        options.SlidingExpiration = true;
+    });
+
+// ---------- Yetkilendirme politikaları ----------
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminPolicy", p => p.RequireRole(nameof(Rol.Admin)));
+    options.AddPolicy("PanelPolicy", p => p.RequireRole(nameof(Rol.Admin), nameof(Rol.Ogretmen)));
+    options.AddPolicy("OgrenciPolicy", p => p.RequireRole(nameof(Rol.Ogrenci)));
+});
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseStatusCodePagesWithReExecute("/Home/StatusCode", "?code={0}");
+
+app.UseRouting();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+// Admin area rotası (default rotadan önce olmalı)
+app.MapControllerRoute(
+    name: "areas",
+    pattern: "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}");
+
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}");
+
+// Migration + demo veriler
+await DbSeeder.SeedAsync(app.Services);
+
+app.Run();
