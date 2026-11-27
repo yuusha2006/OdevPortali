@@ -151,7 +151,7 @@
                 modal.hide();
                 bildirim(sonuc.mesaj);
             } catch (err) {
-                document.getElementById('notHata').textContent = 'Bir hata oluştu, tekrar deneyin.';
+                document.getElementById('notHata').textContent = err.message;
             } finally {
                 kaydetBtn.disabled = false;
             }
