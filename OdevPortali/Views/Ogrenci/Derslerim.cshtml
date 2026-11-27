@@ -2,42 +2,54 @@
 @{
     ViewData["Title"] = "Derslerim";
 }
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-    <h1 class="h4 mb-0"><i class="bi bi-book me-2"></i>Derslerim</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Derslerim</h1>
+        <p class="text-secondary mb-0">Yeni bir derse katılmak için öğretmeninin paylaştığı ders kodunu gir.</p>
+    </div>
     <form asp-action="DerseKatil" method="post" class="d-flex gap-2">
-        <input name="kod" class="form-control" placeholder="Ders kodu (ör. BSM301)" aria-label="Ders kodu" required maxlength="20" />
-        <button type="submit" class="btn btn-primary text-nowrap"><i class="bi bi-plus-lg me-1"></i>Derse Katıl</button>
+        <label for="dersKodu" class="visually-hidden">Ders kodu</label>
+        <input id="dersKodu" name="kod" class="form-control" placeholder="Ders kodu, ör. BSM301" required maxlength="20"
+               style="text-transform: uppercase; width: 14rem" />
+        <button type="submit" class="btn btn-primary text-nowrap">Derse katıl</button>
     </form>
 </div>
 
 @if (!Model.Any())
 {
-    <div class="text-center text-muted py-5">
-        <i class="bi bi-journal-x display-4"></i>
-        <p class="mt-3">Henüz bir derse kayıtlı değilsiniz. Öğretmeninizin verdiği ders koduyla katılabilirsiniz.</p>
-    </div>
+    <div class="card"><div class="bos-durum">
+        <i class="bi bi-journal-plus"></i>
+        <p class="mt-2 mb-0">Henüz bir derse kayıtlı değilsin. Yukarıdaki alana ders kodunu yazarak başla.</p>
+    </div></div>
 }
 else
 {
     <div class="row g-3">
         @foreach (var d in Model)
         {
-            <div class="col-md-6 col-lg-4">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-body">
-                        <span class="badge text-bg-primary mb-2">@d.Ders.Kod</span>
-                        <h2 class="h5">@d.Ders.Ad</h2>
-                        <p class="small text-muted mb-2"><i class="bi bi-person-video3 me-1"></i>@d.Ders.Ogretmen.AdSoyad</p>
+            var oran = d.OdevSayisi == 0 ? 0 : (int)Math.Round(d.TeslimSayisi * 100.0 / d.OdevSayisi);
+            <div class="col-md-6 col-xl-4">
+                <article class="card h-100">
+                    <div class="card-body p-4">
+                        <span class="ders-kodu">@d.Ders.Kod</span>
+                        <h2 class="h5 mt-2 mb-1">@d.Ders.Ad</h2>
+                        <p class="small text-secondary mb-3">@d.Ders.Ogretmen.AdSoyad</p>
                         @if (!string.IsNullOrEmpty(d.Ders.Aciklama))
                         {
-                            <p class="small mb-0">@d.Ders.Aciklama</p>
+                            <p class="small mb-3">@d.Ders.Aciklama</p>
                         }
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-secondary">Teslim ettiğin ödevler</span>
+                            <span class="fw-semibold">@d.TeslimSayisi / @d.OdevSayisi</span>
+                        </div>
+                        <div class="progress" style="height: 6px" role="progressbar" aria-label="Teslim oranı" aria-valuenow="@oran" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar" style="width: @oran%"></div>
+                        </div>
                     </div>
-                    <div class="card-footer bg-white d-flex justify-content-between align-items-center">
-                        <span class="small text-muted">@d.TeslimSayisi / @d.OdevSayisi ödev teslim edildi</span>
-                        <a asp-action="Odevler" asp-route-dersId="@d.Ders.Id" class="btn btn-sm btn-outline-primary">Ödevler</a>
+                    <div class="card-footer bg-white border-top-0 px-4 pb-4 pt-0">
+                        <a asp-action="Odevler" asp-route-dersId="@d.Ders.Id" class="btn btn-light btn-sm">Bu dersin ödevleri</a>
                     </div>
-                </div>
+                </article>
             </div>
         }
     </div>

@@ -1,47 +1,60 @@
 @model OgrenciOdevlerViewModel
 @{
     ViewData["Title"] = "Ödevlerim";
-    var sekmeler = new[] { ("hepsi", "Tümü"), ("bekleyen", "Bekleyen"), ("teslim", "Teslim edilen"), ("kacan", "Kaçırılan") };
+    var sekmeler = new[] { ("hepsi", "Tümü"), ("bekleyen", "Bekleyen"), ("teslim", "Teslim ettiklerim"), ("kacan", "Kaçırdıklarım") };
     var dersId = Context.Request.Query["dersId"].ToString();
 }
-<h1 class="h4 mb-3"><i class="bi bi-file-earmark-text me-2"></i>Ödevlerim</h1>
-
-<ul class="nav nav-pills mb-4">
-    @foreach (var (kod, ad) in sekmeler)
-    {
-        <li class="nav-item">
-            <a class="nav-link @(Model.Filtre == kod ? "active" : "")" asp-action="Odevler" asp-route-filtre="@kod"
-               asp-route-dersId="@(string.IsNullOrEmpty(dersId) ? null : dersId)">@ad</a>
-        </li>
-    }
-</ul>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Ödevlerim</h1>
+        <p class="text-secondary mb-0">Teslim tarihine göre sıralı. Sol kenardaki renk ödevin durumunu gösterir.</p>
+    </div>
+    <ul class="nav nav-pills gap-1" aria-label="Ödev filtresi">
+        @foreach (var (kod, ad) in sekmeler)
+        {
+            <li class="nav-item">
+                <a class="nav-link py-1 px-3 @(Model.Filtre == kod ? "active" : "")" aria-current="@(Model.Filtre == kod ? "page" : null)"
+                   asp-action="Odevler" asp-route-filtre="@kod" asp-route-dersId="@(string.IsNullOrEmpty(dersId) ? null : dersId)">@ad</a>
+            </li>
+        }
+    </ul>
+</div>
 
 @if (!Model.Odevler.Any())
 {
-    <p class="text-muted text-center py-5">Bu filtrede ödev yok.</p>
+    <div class="card">
+        <div class="bos-durum">
+            <i class="bi bi-inbox"></i>
+            <p class="mt-2 mb-3">Bu filtrede ödev yok.</p>
+            @if (Model.Filtre != "hepsi")
+            {
+                <a asp-action="Odevler" class="btn btn-light btn-sm">Tüm ödevleri göster</a>
+            }
+            else
+            {
+                <a asp-action="Derslerim" class="btn btn-primary btn-sm">Ders koduyla bir derse katıl</a>
+            }
+        </div>
+    </div>
 }
 else
 {
-    <div class="list-group shadow-sm">
+    <div>
         @foreach (var x in Model.Odevler)
         {
-            var kalan = x.Odev.TeslimTarihi - DateTime.Now;
-            <a asp-action="Odev" asp-route-id="@x.Odev.Id" class="list-group-item list-group-item-action py-3">
-                <div class="d-flex flex-wrap justify-content-between gap-2">
+            <a asp-action="Odev" asp-route-id="@x.Odev.Id" class="odev-satiri @x.DurumCss">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
-                        <span class="badge text-bg-light border me-1">@x.Odev.Ders.Kod</span>
-                        <strong>@x.Odev.Baslik</strong>
-                        <div class="small text-muted mt-1">
-                            <i class="bi bi-calendar-event me-1"></i>Son teslim: @x.Odev.TeslimTarihi.ToString("dd.MM.yyyy HH:mm")
-                            @if (kalan.TotalSeconds > 0 && x.Teslim is null)
+                        <div><span class="ders-kodu me-2">@x.Odev.Ders.Kod</span><span class="odev-baslik">@x.Odev.Baslik</span></div>
+                        <div class="small text-secondary mt-1">
+                            Son teslim @x.Odev.TeslimTarihi.ToString("dd MMMM, HH:mm")
+                            @if (x.Teslim is null && !x.Odev.SuresiDolduMu)
                             {
-                                <span class="ms-2 @(kalan.TotalHours < 24 ? "text-danger fw-semibold" : "")">
-                                    (@(kalan.TotalDays >= 1 ? $"{(int)kalan.TotalDays} gün kaldı" : $"{(int)kalan.TotalHours} saat kaldı"))
-                                </span>
+                                <span class="ms-2"><partial name="_KalanSure" model="x.Odev.TeslimTarihi" /></span>
                             }
                         </div>
                     </div>
-                    <div class="align-self-center"><partial name="_OdevDurumRozeti" model="x" /></div>
+                    <partial name="_OdevDurumRozeti" model="x" />
                 </div>
             </a>
         }

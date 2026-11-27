@@ -1,72 +1,125 @@
 @model OgrenciAnaSayfaViewModel
 @{
-    ViewData["Title"] = "Ana Sayfa";
+    ViewData["Title"] = "Ana sayfa";
     var ogrenciMi = User.IsInRole("Ogrenci");
+    var girisli = User.Identity?.IsAuthenticated == true;
+    var siradaki = Model.YaklasanOdevler.FirstOrDefault();
 }
 
 @if (!ogrenciMi)
 {
-    <section class="p-5 mb-4 bg-primary-subtle rounded-3">
-        <div class="container-fluid py-3">
-            <h1 class="display-6 fw-semibold">Ödev Dağıtım Portalı</h1>
-            <p class="col-md-8 fs-5 text-secondary">
-                Derslerinize ait ödevleri takip edin, teslim tarihlerini kaçırmayın, dosyalarınızı tek yerden yükleyin.
-            </p>
-            @if (User.Identity?.IsAuthenticated != true)
-            {
-                <a asp-controller="Account" asp-action="Login" class="btn btn-primary btn-lg me-2">Giriş Yap</a>
-                <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary btn-lg">Kayıt Ol</a>
-            }
-            else
-            {
-                <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-primary btn-lg">Yönetim Paneline Git</a>
-            }
+    <section class="karsilama">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <h1 class="mb-3">Ödevini al, zamanında teslim et.</h1>
+                <p class="giris-metni mb-4">
+                    Dersine kayıtlı olduğun bütün ödevler tek listede. Ne kadar süren kaldığını görürsün,
+                    dosyanı yüklersin, notunu ve öğretmeninin yorumunu aynı yerden okursun.
+                </p>
+                @if (!girisli)
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        <a asp-controller="Account" asp-action="Register" class="btn btn-primary btn-lg px-4">Öğrenci hesabı aç</a>
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-light btn-lg px-4">Giriş yap</a>
+                    </div>
+                }
+                else
+                {
+                    <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-primary btn-lg px-4">Yönetim paneline git</a>
+                }
+            </div>
+            <div class="col-lg-6" aria-hidden="true">
+                <div class="odev-fisi">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <span class="ders-kodu">BSM301</span>
+                        <span class="badge text-bg-warning">Teslim bekleniyor</span>
+                    </div>
+                    <div class="h5 mb-1">Repository deseni ile CRUD</div>
+                    <div class="small text-secondary mb-3">İnternet Programcılığı</div>
+                    <div class="fis-satir"><span class="text-secondary">Son teslim</span><span>Cuma, 23:59</span></div>
+                    <div class="fis-satir"><span class="text-secondary">Kalan süre</span><span class="fosforlu">2 gün kaldı</span></div>
+                    <div class="fis-satir"><span class="text-secondary">Dosya</span><span>.zip, en fazla 10 MB</span></div>
+                    <div class="fis-dosya"><i class="bi bi-cloud-arrow-up fs-5"></i>proje.zip dosyasını buraya bırak</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="py-4 mb-4">
+        <h2 class="h4 mb-4">Bir ödevin yolculuğu</h2>
+        <div class="row g-4 akis">
+            <div class="col-md-4"><div class="akis-adim">
+                <div class="adim-no mb-1">1</div>
+                <h3 class="h6">Öğretmen yayınlar</h3>
+                <p>Açıklama, ek dosya, teslim tarihi ve kabul edilen dosya türleri belirlenir.</p>
+            </div></div>
+            <div class="col-md-4"><div class="akis-adim">
+                <div class="adim-no mb-1">2</div>
+                <h3 class="h6">Öğrenci yükler</h3>
+                <p>Süre bitene kadar dosyasını yükler, gerekirse yenisiyle değiştirir.</p>
+            </div></div>
+            <div class="col-md-4"><div class="akis-adim">
+                <div class="adim-no mb-1">3</div>
+                <h3 class="h6">Öğretmen notlar</h3>
+                <p>Teslim etmeyenleri görür, puanı ve geri bildirimi tek ekrandan verir.</p>
+            </div></div>
         </div>
     </section>
 }
 else
 {
-    <h1 class="h4 mb-4">Merhaba, @User.GetAdSoyad() 👋</h1>
+    <section class="mb-4 pt-2">
+        <p class="text-secondary mb-1">Merhaba @User.GetAdSoyad(),</p>
+        @if (siradaki is not null)
+        {
+            <h1 class="h2 mb-2" style="max-width: 32ch">
+                Sıradaki teslimin <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@siradaki.Odev.Id" class="text-reset">@siradaki.Odev.Baslik</a>
+            </h1>
+            <p class="fs-5 mb-0">
+                <span class="ders-kodu me-2">@siradaki.Odev.Ders.Kod</span>
+                <partial name="_KalanSure" model="siradaki.Odev.TeslimTarihi" />
+                <span class="text-secondary ms-2 small">@siradaki.Odev.TeslimTarihi.ToString("dd MMMM dddd, HH:mm")</span>
+            </p>
+        }
+        else
+        {
+            <h1 class="h2 mb-0">Bekleyen ödevin yok.</h1>
+        }
+    </section>
+
     <div class="row g-4 mb-4">
         <div class="col-lg-7">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold"><i class="bi bi-hourglass-split me-1"></i>Yaklaşan Ödevler</span>
-                    <a asp-controller="Ogrenci" asp-action="Odevler" class="small">Tümü</a>
-                </div>
-                <div class="list-group list-group-flush">
-                    @if (!Model.YaklasanOdevler.Any())
-                    {
-                        <div class="list-group-item text-muted small py-4 text-center">Bekleyen ödeviniz yok 🎉</div>
-                    }
-                    @foreach (var x in Model.YaklasanOdevler)
-                    {
-                        var kalan = x.Odev.TeslimTarihi - DateTime.Now;
-                        <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@x.Odev.Id" class="list-group-item list-group-item-action">
-                            <div class="d-flex justify-content-between">
-                                <span><span class="badge text-bg-light border me-1">@x.Odev.Ders.Kod</span>@x.Odev.Baslik</span>
-                                <span class="small @(kalan.TotalHours < 24 ? "text-danger fw-semibold" : "text-muted")">
-                                    @(kalan.TotalDays >= 1 ? $"{(int)kalan.TotalDays} gün" : $"{(int)kalan.TotalHours} saat")
-                                </span>
-                            </div>
-                        </a>
-                    }
-                </div>
+            <div class="d-flex justify-content-between align-items-baseline mb-2">
+                <h2 class="h5 mb-0">Yaklaşan ödevler</h2>
+                <a asp-controller="Ogrenci" asp-action="Odevler" class="small">Tüm ödevler</a>
             </div>
+            @if (!Model.YaklasanOdevler.Any())
+            {
+                <div class="card"><div class="bos-durum py-4"><i class="bi bi-check2-circle"></i><p class="mt-2 mb-0">Teslim bekleyen ödev yok.</p></div></div>
+            }
+            @foreach (var x in Model.YaklasanOdevler)
+            {
+                <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@x.Odev.Id" class="odev-satiri @x.DurumCss">
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <span><span class="ders-kodu me-2">@x.Odev.Ders.Kod</span><span class="odev-baslik">@x.Odev.Baslik</span></span>
+                        <partial name="_KalanSure" model="x.Odev.TeslimTarihi" />
+                    </div>
+                </a>
+            }
         </div>
         <div class="col-lg-5">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-header bg-white fw-semibold"><i class="bi bi-award me-1"></i>Son Notlarım</div>
-                <div class="list-group list-group-flush">
+            <h2 class="h5 mb-2">Son notların</h2>
+            <div class="card">
+                <div class="list-group list-group-flush rounded-3">
                     @if (!Model.SonNotlar.Any())
                     {
-                        <div class="list-group-item text-muted small py-4 text-center">Henüz notlandırılmış ödev yok.</div>
+                        <div class="bos-durum py-4"><i class="bi bi-award"></i><p class="mt-2 mb-0">Notlandırılmış ödevin henüz yok.</p></div>
                     }
                     @foreach (var x in Model.SonNotlar)
                     {
-                        <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@x.Odev.Id" class="list-group-item list-group-item-action d-flex justify-content-between">
-                            <span class="small">@x.Odev.Baslik</span>
-                            <span class="badge text-bg-success">@x.Teslim!.Puan / @x.Odev.MaksPuan</span>
+                        <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@x.Odev.Id" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
+                            <span><span class="ders-kodu me-2">@x.Odev.Ders.Kod</span>@x.Odev.Baslik</span>
+                            <span class="fw-semibold text-success">@x.Teslim!.Puan<span class="text-secondary fw-normal">/@x.Odev.MaksPuan</span></span>
                         </a>
                     }
                 </div>
@@ -75,26 +128,30 @@ else
     </div>
 }
 
-<h2 class="h5 mb-3"><i class="bi bi-megaphone me-2"></i>Duyurular</h2>
-@if (!Model.Duyurular.Any())
-{
-    <p class="text-muted">Henüz duyuru yok.</p>
-}
-else
-{
-    <div class="list-group shadow-sm">
-        @foreach (var d in Model.Duyurular)
-        {
-            <div class="list-group-item py-3">
-                <div class="d-flex justify-content-between">
-                    <h3 class="h6 mb-1">
-                        @if (d.Ders is not null) { <span class="badge text-bg-info me-1">@d.Ders.Kod</span> }
-                        @d.Baslik
-                    </h3>
-                    <small class="text-muted">@d.OlusturmaTarihi.ToString("dd.MM.yyyy")</small>
-                </div>
-                <p class="mb-0 small" style="white-space: pre-line">@d.Icerik</p>
+<section>
+    <h2 class="h5 mb-3">Duyurular</h2>
+    @if (!Model.Duyurular.Any())
+    {
+        <p class="text-secondary">Henüz duyuru yok.</p>
+    }
+    else
+    {
+        <div class="card">
+            <div class="list-group list-group-flush rounded-3">
+                @foreach (var d in Model.Duyurular)
+                {
+                    <article class="list-group-item py-3">
+                        <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                            <h3 class="h6 mb-0">
+                                @if (d.Ders is not null) { <span class="ders-kodu me-2">@d.Ders.Kod</span> }
+                                @d.Baslik
+                            </h3>
+                            <time class="small text-secondary" datetime="@d.OlusturmaTarihi.ToString("yyyy-MM-dd")">@d.OlusturmaTarihi.ToString("dd MMMM yyyy")</time>
+                        </div>
+                        <p class="mb-0 small" style="white-space: pre-line; max-width: 75ch">@d.Icerik</p>
+                    </article>
+                }
             </div>
-        }
-    </div>
-}
+        </div>
+    }
+</section>

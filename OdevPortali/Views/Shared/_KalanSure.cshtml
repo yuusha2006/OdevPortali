@@ -1,0 +1,11 @@
+@model DateTime
+@{
+    var kalan = Model - DateTime.Now;
+}
+@if (kalan.TotalSeconds > 0)
+{
+    var metin = kalan.TotalDays >= 1 ? $"{(int)kalan.TotalDays} gün kaldı"
+              : kalan.TotalHours >= 1 ? $"{(int)kalan.TotalHours} saat kaldı"
+              : $"{Math.Max(1, (int)kalan.TotalMinutes)} dakika kaldı";
+    <span class="fosforlu @(kalan.TotalHours < 24 ? "acil" : "")">@metin</span>
+}

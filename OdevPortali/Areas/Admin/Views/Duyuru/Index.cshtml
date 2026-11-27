@@ -5,7 +5,7 @@
     <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Yeni Duyuru</a>
 </div>
 
-<div class="card border-0 shadow-sm">
+<div class="card">
     <div class="list-group list-group-flush">
         @if (!Model.Any())
         {
@@ -17,12 +17,12 @@
                 <div class="d-flex justify-content-between gap-3">
                     <div>
                         <div class="mb-1">
-                            @if (d.Ders is null) { <span class="badge text-bg-primary">Genel</span> }
-                            else { <span class="badge text-bg-info">@d.Ders.Kod</span> }
+                            @if (d.Ders is null) { <span class="badge text-bg-dark">Genel</span> }
+                            else { <span class="ders-kodu">@d.Ders.Kod</span> }
                             <strong class="ms-1">@d.Baslik</strong>
                         </div>
                         <p class="mb-1 small">@d.Icerik</p>
-                        <div class="small text-muted">@d.Yazar.AdSoyad · @d.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm")</div>
+                        <div class="small text-muted">@d.Yazar.AdSoyad · @d.OlusturmaTarihi.ToString("dd MMM yyyy, HH:mm")</div>
                     </div>
                     <div class="text-nowrap">
                         <a asp-action="Edit" asp-route-id="@d.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle"><i class="bi bi-pencil"></i></a>

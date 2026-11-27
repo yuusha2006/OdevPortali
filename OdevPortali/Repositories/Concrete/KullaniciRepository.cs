@@ -10,5 +10,5 @@ public class KullaniciRepository : Repository<Kullanici>, IKullaniciRepository
     public KullaniciRepository(AppDbContext context) : base(context) { }
 
     public async Task<Kullanici?> GetByEmailAsync(string email) =>
-        await _dbSet.FirstOrDefaultAsync(k => k.Email == email.Trim().ToLower());
+        await _dbSet.FirstOrDefaultAsync(k => k.Email == email.Trim().ToLowerInvariant());
 }

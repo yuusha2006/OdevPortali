@@ -126,7 +126,7 @@ public class KullaniciController : AdminBaseController
 
     private async Task Dogrula(KullaniciFormViewModel model)
     {
-        var email = model.Email?.Trim().ToLower();
+        var email = model.Email?.Trim().ToLowerInvariant();
         if (email is not null && await _uow.Kullanicilar.AnyAsync(k => k.Email == email && k.Id != model.Id))
             ModelState.AddModelError(nameof(model.Email), "Bu e-posta başka bir kullanıcıda kayıtlı.");
 
@@ -142,7 +142,7 @@ public class KullaniciController : AdminBaseController
     private static void Aktar(KullaniciFormViewModel m, Kullanici k)
     {
         k.AdSoyad = m.AdSoyad.Trim();
-        k.Email = m.Email.Trim().ToLower();
+        k.Email = m.Email.Trim().ToLowerInvariant();
         k.Rol = m.Rol;
         k.OgrenciNo = m.Rol == Rol.Ogrenci ? m.OgrenciNo?.Trim() : null;
         k.AktifMi = m.AktifMi;

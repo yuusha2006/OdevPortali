@@ -22,6 +22,15 @@ public class OgrenciOdevItem
         : Odev.SuresiDolduMu && !Odev.GecTeslimeIzin ? OgrenciOdevDurumu.SuresiDoldu
         : OgrenciOdevDurumu.TeslimEdilmedi;
 
+    /// <summary>Listede sol kenar rengini belirleyen CSS sınıfı.</summary>
+    public string DurumCss => Durum switch
+    {
+        OgrenciOdevDurumu.Notlandirildi => "durum-notlu",
+        OgrenciOdevDurumu.TeslimEdildi => "durum-teslim",
+        OgrenciOdevDurumu.SuresiDoldu => "durum-kacti",
+        _ => Odev.SuresiDolduMu ? "durum-gecikti" : "durum-bekliyor"
+    };
+
     /// <summary>Yeni teslim veya dosya değiştirme yapılabilir mi?</summary>
     public bool YuklemeYapilabilir =>
         Teslim?.Durum != TeslimDurumu.Notlandirildi && (!Odev.SuresiDolduMu || Odev.GecTeslimeIzin);

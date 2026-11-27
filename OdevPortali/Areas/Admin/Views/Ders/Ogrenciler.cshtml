@@ -4,11 +4,11 @@
 
 <div class="row g-4">
     <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white fw-semibold">Kayıtlı Öğrenciler (@Model.Kayitlilar.Count)</div>
+        <div class="card">
+            <div class="card-header fw-semibold py-3">Kayıtlı Öğrenciler (@Model.Kayitlilar.Count)</div>
             <div class="table-responsive">
                 <table class="table align-middle mb-0">
-                    <thead class="table-light">
+                    <thead>
                         <tr><th>Öğrenci No</th><th>Ad Soyad</th><th>E-posta</th><th>Kayıt</th><th></th></tr>
                     </thead>
                     <tbody>
@@ -22,7 +22,7 @@
                                 <td>@k.OgrenciNo</td>
                                 <td>@k.AdSoyad</td>
                                 <td class="small">@k.Email</td>
-                                <td class="small">@k.Tarih.ToString("dd.MM.yyyy")</td>
+                                <td class="small">@k.Tarih.ToString("dd MMM yyyy")</td>
                                 <td class="text-end">
                                     <form asp-action="OgrenciCikar" method="post" data-onay="@k.AdSoyad dersten çıkarılsın mı?">
                                         <input type="hidden" name="kayitId" value="@k.KayitId" />
@@ -37,8 +37,8 @@
         </div>
     </div>
     <div class="col-lg-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white fw-semibold">Öğrenci Ekle</div>
+        <div class="card">
+            <div class="card-header fw-semibold py-3">Öğrenci Ekle</div>
             <div class="card-body">
                 @if (!Model.EklenebilirOgrenciler.Any())
                 {
