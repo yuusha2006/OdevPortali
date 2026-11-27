@@ -1,0 +1,37 @@
+@model List<Duyuru>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <p class="text-muted mb-0">@Model.Count duyuru</p>
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Yeni Duyuru</a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="list-group list-group-flush">
+        @if (!Model.Any())
+        {
+            <div class="list-group-item text-center text-muted py-4">Henüz duyuru yok.</div>
+        }
+        @foreach (var d in Model)
+        {
+            <div class="list-group-item py-3">
+                <div class="d-flex justify-content-between gap-3">
+                    <div>
+                        <div class="mb-1">
+                            @if (d.Ders is null) { <span class="badge text-bg-primary">Genel</span> }
+                            else { <span class="badge text-bg-info">@d.Ders.Kod</span> }
+                            <strong class="ms-1">@d.Baslik</strong>
+                        </div>
+                        <p class="mb-1 small">@d.Icerik</p>
+                        <div class="small text-muted">@d.Yazar.AdSoyad · @d.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm")</div>
+                    </div>
+                    <div class="text-nowrap">
+                        <a asp-action="Edit" asp-route-id="@d.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                        <form asp-action="Delete" asp-route-id="@d.Id" method="post" class="d-inline" data-onay="Duyuru silinsin mi?">
+                            <button class="btn btn-sm btn-outline-danger" title="Sil"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>

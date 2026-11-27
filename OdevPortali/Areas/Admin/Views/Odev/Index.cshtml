@@ -1,0 +1,59 @@
+@model List<Odev>
+@{
+    var dersler = (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Dersler;
+}
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <form method="get" class="d-flex gap-2">
+        <select name="dersId" asp-items="dersler" class="form-select" onchange="this.form.submit()">
+            <option value="">Tüm dersler</option>
+        </select>
+    </form>
+    <a asp-action="Create" asp-route-dersId="@ViewBag.SeciliDers" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Yeni Ödev</a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Ödev</th><th>Ders</th><th>Teslim Tarihi</th><th class="text-center">Teslim</th><th>Durum</th><th class="text-end">İşlemler</th></tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Ödev bulunamadı.</td></tr>
+                }
+                @foreach (var o in Model)
+                {
+                    var bekleyen = o.Teslimler.Count(t => t.Durum == TeslimDurumu.Bekliyor);
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">@o.Baslik</div>
+                            <div class="small text-muted">Maks. @o.MaksPuan puan · @o.IzinliUzantilar</div>
+                        </td>
+                        <td class="small">@o.Ders.Kod</td>
+                        <td class="small">@o.TeslimTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="text-center">
+                            @o.Teslimler.Count
+                            @if (bekleyen > 0) { <span class="badge text-bg-warning ms-1" title="Notlandırılmayı bekleyen">@bekleyen</span> }
+                        </td>
+                        <td>
+                            @if (o.SuresiDolduMu) { <span class="badge text-bg-secondary">Süresi doldu</span> }
+                            else { <span class="badge text-bg-success">Açık</span> }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-controller="Teslim" asp-action="Odev" asp-route-id="@o.Id" class="btn btn-sm btn-outline-primary" title="Teslimler">
+                                <i class="bi bi-inbox"></i>
+                            </a>
+                            <a asp-action="Edit" asp-route-id="@o.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                            <form asp-action="Delete" asp-route-id="@o.Id" method="post" class="d-inline"
+                                  data-onay="'@o.Baslik' ödevi ve tüm teslimleri silinsin mi?">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

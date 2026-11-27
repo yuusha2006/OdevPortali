@@ -1,0 +1,53 @@
+@model DersFormViewModel
+@{
+    var yeni = Model.Id == 0;
+}
+<div class="card border-0 shadow-sm" style="max-width: 760px">
+    <div class="card-body p-4">
+        <form asp-action="@(yeni ? "Create" : "Edit")" asp-route-id="@(yeni ? null : Model.Id)" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label asp-for="Kod" class="form-label"></label>
+                    <input asp-for="Kod" class="form-control" placeholder="BSM301" />
+                    <span asp-validation-for="Kod" class="text-danger small"></span>
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="Ad" class="form-label"></label>
+                    <input asp-for="Ad" class="form-control" />
+                    <span asp-validation-for="Ad" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Aciklama" class="form-label"></label>
+                    <textarea asp-for="Aciklama" class="form-control" rows="3"></textarea>
+                </div>
+                @if (User.IsInRole("Admin"))
+                {
+                    <div class="col-md-8">
+                        <label asp-for="OgretmenId" class="form-label"></label>
+                        <select asp-for="OgretmenId" asp-items="Model.Ogretmenler" class="form-select">
+                            <option value="">-- Öğretmen seçin --</option>
+                        </select>
+                        <span asp-validation-for="OgretmenId" class="text-danger small"></span>
+                    </div>
+                }
+                else
+                {
+                    <input type="hidden" asp-for="OgretmenId" />
+                }
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        <input asp-for="AktifMi" class="form-check-input" role="switch" />
+                        <label asp-for="AktifMi" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Kaydet</button>
+                <a asp-action="Index" class="btn btn-light">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

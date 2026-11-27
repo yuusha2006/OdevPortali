@@ -5,6 +5,7 @@ using OdevPortali.Data;
 using OdevPortali.Models.Entities;
 using OdevPortali.Repositories.Abstract;
 using OdevPortali.Repositories.Concrete;
+using OdevPortali.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,6 +23,12 @@ builder.Services.AddScoped<IDersRepository, DersRepository>();
 builder.Services.AddScoped<IOdevRepository, OdevRepository>();
 builder.Services.AddScoped<ITeslimRepository, TeslimRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+// Dosya yükleme servisi
+builder.Services.AddSingleton<IDosyaService, DosyaService>();
+
+// AJAX isteklerinde anti-forgery token header ile gönderilir
+builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 
 // Şifre hash'leme (Identity'nin PBKDF2 hasher'ı, Identity altyapısı olmadan)
 builder.Services.AddScoped<IPasswordHasher<Kullanici>, PasswordHasher<Kullanici>>();

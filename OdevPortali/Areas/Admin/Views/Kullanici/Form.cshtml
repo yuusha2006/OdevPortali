@@ -1,0 +1,63 @@
+@model KullaniciFormViewModel
+@{
+    var yeni = Model.Id == 0;
+}
+<div class="card border-0 shadow-sm" style="max-width: 760px">
+    <div class="card-body p-4">
+        <form asp-action="@(yeni ? "Create" : "Edit")" asp-route-id="@(yeni ? null : Model.Id)" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="AdSoyad" class="form-label"></label>
+                    <input asp-for="AdSoyad" class="form-control" />
+                    <span asp-validation-for="AdSoyad" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="off" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Rol" class="form-label"></label>
+                    <select asp-for="Rol" class="form-select" id="rolSecim">
+                        <option value="Ogrenci">Öğrenci</option>
+                        <option value="Ogretmen">Öğretmen</option>
+                        <option value="Admin">Admin</option>
+                    </select>
+                </div>
+                <div class="col-md-4" id="ogrenciNoAlani">
+                    <label asp-for="OgrenciNo" class="form-label"></label>
+                    <input asp-for="OgrenciNo" class="form-control" />
+                    <span asp-validation-for="OgrenciNo" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Sifre" class="form-label"></label>
+                    <input asp-for="Sifre" class="form-control" autocomplete="new-password"
+                           placeholder="@(yeni ? "" : "Değişmeyecekse boş bırakın")" />
+                    <span asp-validation-for="Sifre" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        <input asp-for="AktifMi" class="form-check-input" role="switch" />
+                        <label asp-for="AktifMi" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Kaydet</button>
+                <a asp-action="Index" class="btn btn-light">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        const rolSecim = document.getElementById('rolSecim');
+        const noAlani = document.getElementById('ogrenciNoAlani');
+        const guncelle = () => noAlani.classList.toggle('d-none', rolSecim.value !== 'Ogrenci');
+        rolSecim.addEventListener('change', guncelle);
+        guncelle();
+    </script>
+}
