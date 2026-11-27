@@ -59,7 +59,7 @@ Bütün AJAX istekleri anti-forgery token'ı `RequestVerificationToken` header'�
 | Katman | Teknoloji |
 |---|---|
 | Platform | .NET 8, ASP.NET Core MVC |
-| Veritabanı | SQL Server (geliştirmede LocalDB) |
+| Veritabanı | Microsoft SQL Server Express, SSMS ile yönetim |
 | ORM | Entity Framework Core 8, **Code-First** ve migration |
 | Veri erişimi | Generic **Repository** + özel repository'ler + **Unit of Work** |
 | Arayüz | **Bootstrap 5.3**, Bootstrap Icons, Onest yazı tipi, jQuery Validation |
@@ -70,7 +70,8 @@ Bütün AJAX istekleri anti-forgery token'ı `RequestVerificationToken` header'�
 ### Gereksinimler
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- SQL Server LocalDB (Visual Studio'nun "ASP.NET ve web geliştirme" iş yüküyle birlikte kurulur)
+- SQL Server Express (`SQLEXPRESS` adlı instance)
+- SQL Server Management Studio (SSMS), veritabanını incelemek için
 - Visual Studio 2022 (isteğe bağlı)
 
 ### Visual Studio ile
@@ -106,7 +107,21 @@ dotnet ef database update --project OdevPortali
 
 Visual Studio'da Package Manager Console'dan `Add-Migration` ve `Update-Database` komutları da kullanılabilir.
 
-Farklı bir SQL Server kullanmak için `OdevPortali/appsettings.json` dosyasındaki `DefaultConnection` değerini değiştirin.
+### Veritabanı bağlantısı ve SSMS
+
+Bağlantı cümlesi `OdevPortali/appsettings.json` dosyasındadır:
+
+```json
+"DefaultConnection": "Server=.\\SQLEXPRESS;Database=OdevPortaliDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
+```
+
+Veritabanını SSMS ile görüntülemek için:
+
+1. SSMS'i açın. **Server name** alanına `.\SQLEXPRESS` (veya `localhost\SQLEXPRESS`) yazın.
+2. **Authentication** olarak *Windows Authentication* seçin. **Trust server certificate** kutusunu işaretleyip **Connect** deyin.
+3. *Databases → OdevPortaliDb → Tables* altında projenin tabloları görünür. Tabloların yapısını görmek için *Database Diagrams → New Database Diagram* menüsünü kullanabilirsiniz.
+
+SQL Server'ınızın instance adı farklıysa (ör. varsayılan instance için `.` veya `localhost`) bağlantı cümlesindeki `Server=` kısmını değiştirin.
 
 ## Demo hesaplar
 
