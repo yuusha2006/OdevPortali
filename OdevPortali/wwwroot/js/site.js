@@ -7,19 +7,31 @@ function csrfToken() {
 }
 
 // JSON POST (anti-forgery header'ı ile)
+// Hata durumunda kullanıcıya gösterilebilecek açıklayıcı bir mesajla Error fırlatır.
 async function postJson(url, data) {
-    const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'RequestVerificationToken': csrfToken()
-        },
-        body: JSON.stringify(data ?? {})
-    });
-    if (!res.ok && res.headers.get('content-type')?.includes('application/json') !== true) {
-        throw new Error('Sunucu hatası: ' + res.status);
+    let res;
+    try {
+        res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': csrfToken()
+            },
+            body: JSON.stringify(data ?? {})
+        });
+    } catch {
+        throw new Error('Sunucuya ulaşılamadı. Uygulamanın çalıştığından emin olup sayfayı yenileyin.');
     }
-    return res.json();
+    const json = res.headers.get('content-type')?.includes('application/json');
+    if (json) return res.json();
+    // Oturum düştüyse istek giriş sayfasına yönlenir (HTML döner)
+    if (res.redirected || res.status === 401 || res.status === 403) {
+        throw new Error('Oturumunuz sona ermiş. Sayfayı yenileyip tekrar giriş yapın.');
+    }
+    if (res.status === 400) {
+        throw new Error('Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin.');
+    }
+    throw new Error(`Sunucu hatası (${res.status}). Daha sonra tekrar deneyin.`);
 }
 
 // Bootstrap toast bildirimi

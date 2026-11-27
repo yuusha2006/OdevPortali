@@ -63,9 +63,9 @@
                     kutu.checked = !kutu.checked;
                     bildirim(sonuc.mesaj, 'danger');
                 }
-            } catch {
+            } catch (err) {
                 kutu.checked = !kutu.checked;
-                bildirim('Bir hata oluştu.', 'danger');
+                bildirim(err.message, 'danger');
             } finally {
                 kutu.disabled = false;
             }
