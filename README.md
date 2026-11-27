@@ -1,0 +1,257 @@
+# Ödev Dağıtım Portalı
+
+Öğretmenlerin ödev yayınladığı, öğrencilerin dosyalarını yüklediği ve notlarını takip ettiği bir web uygulaması.
+İnternet Programcılığı dersi proje ödevi (konu 8) olarak **ASP.NET Core MVC (.NET 8)** ile geliştirildi.
+
+![Karşılama sayfası](docs/ekranlar/karsilama.jpg)
+
+## İçindekiler
+
+- [Özellikler](#özellikler)
+- [Kullanılan teknolojiler](#kullanılan-teknolojiler)
+- [Kurulum ve çalıştırma](#kurulum-ve-çalıştırma)
+- [Demo hesaplar](#demo-hesaplar)
+- [Proje yapısı](#proje-yapısı)
+- [Veritabanı tasarımı](#veritabanı-tasarımı)
+- [İş paketleri](#iş-paketleri)
+- [Ekran görüntüleri](#ekran-görüntüleri)
+
+## Özellikler
+
+Projede üç rol var. Admin ve Öğretmen **yönetim panelini**, Öğrenci **genel arayüzü** kullanır.
+
+| Rol | Yapabildikleri |
+|---|---|
+| **Admin** | Kullanıcıları yönetir: öğretmen hesabı açar, rol atar, hesabı aktif/pasif yapar. Bütün dersleri, ödevleri ve duyuruları yönetir. Siteye genel duyuru yayınlar. |
+| **Öğretmen** | Yalnızca kendi derslerini yönetir. Ödev yayınlar (açıklama, ek dosya, teslim tarihi, kabul edilen dosya türleri, boyut sınırı, geç teslim izni). Teslimleri indirir, teslim etmeyen öğrencileri görür, puan ve geri bildirim verir. Ders duyurusu yayınlar. |
+| **Öğrenci** | Kayıt olur, öğretmenin verdiği ders koduyla derse katılır. Ödevlerini filtreler (bekleyen, teslim edilen, kaçırılan) ve kalan süreyi görür. Dosyasını sürükle-bırak ile yükler, not verilene kadar değiştirebilir. Notunu ve geri bildirimi okur. |
+
+Piyasadaki örneklerden (Google Classroom, Moodle, Canvas) alınan özellikler:
+
+- Ders koduyla derse katılma (Classroom'daki sınıf kodu gibi)
+- Teslim etmeyen öğrenci listesi ve teslim oranı (Moodle)
+- Geç teslim işareti ve isteğe bağlı geç teslim izni
+- Dosya türü ve boyut sınırı
+- Not verilene kadar teslimi yeniden yükleyebilme
+- Teslim tarihine canlı geri sayım
+
+### AJAX kullanılan yerler
+
+| Ekran | İşlem |
+|---|---|
+| Admin → Teslimler | Notlandırma penceresi. Puan ve geri bildirim sayfa yenilenmeden kaydedilir, tablo yerinde güncellenir. |
+| Admin → Kullanıcılar | Yazdıkça filtrelenen canlı arama (partial view döner) |
+| Admin → Kullanıcılar | Hesabı aktif/pasif yapan anahtar |
+| Öğrenci → Ödev detayı | İlerleme çubuklu dosya yükleme (`XMLHttpRequest` + `FormData`) |
+
+Bütün AJAX istekleri anti-forgery token'ı `RequestVerificationToken` header'ı ile gönderir.
+
+### Güvenlik
+
+- Kimlik doğrulama Identity olmadan, **cookie tabanlı** kuruldu (`AddAuthentication().AddCookie()`). Login'de claim'ler (Id, ad, e-posta, rol) oluşturulur, "Beni hatırla" seçilirse kalıcı cookie verilir.
+- Şifreler PBKDF2 ile hash'lenir (`PasswordHasher<T>`).
+- Yetkilendirme rol politikalarıyla yapılır: `AdminPolicy`, `PanelPolicy`, `OgrenciPolicy`. Öğretmenin başka öğretmenin dersine erişimi controller'da ayrıca kontrol edilir.
+- Yüklenen dosyalar `wwwroot` dışında (`App_Data/uploads`) GUID adlarla saklanır. URL ile doğrudan açılamaz, yalnızca yetki kontrolü yapan action'lar üzerinden indirilir. Dosya yolları path traversal'a karşı kontrol edilir.
+- Bütün POST işlemlerinde `[ValidateAntiForgeryToken]` kullanılır.
+
+## Kullanılan teknolojiler
+
+| Katman | Teknoloji |
+|---|---|
+| Platform | .NET 8, ASP.NET Core MVC |
+| Veritabanı | SQL Server (geliştirmede LocalDB) |
+| ORM | Entity Framework Core 8, **Code-First** ve migration |
+| Veri erişimi | Generic **Repository** + özel repository'ler + **Unit of Work** |
+| Arayüz | **Bootstrap 5.3**, Bootstrap Icons, Onest yazı tipi, jQuery Validation |
+| Geliştirme ortamı | Visual Studio 2022 (VS 2026 ile de açılır) |
+
+## Kurulum ve çalıştırma
+
+### Gereksinimler
+
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- SQL Server LocalDB (Visual Studio'nun "ASP.NET ve web geliştirme" iş yüküyle birlikte kurulur)
+- Visual Studio 2022 (isteğe bağlı)
+
+### Visual Studio ile
+
+1. Depoyu klonlayın:
+   ```bash
+   git clone https://github.com/yuusha2006/OdevPortali.git
+   ```
+2. `OdevPortali.sln` dosyasını açın.
+3. **F5** ile çalıştırın.
+
+Uygulama ilk açılışta bekleyen migration'ları uygular, `OdevPortaliDb` veritabanını oluşturur ve demo verileri ekler. Elle `Update-Database` çalıştırmanız gerekmez.
+
+### Komut satırı ile
+
+```bash
+git clone https://github.com/yuusha2006/OdevPortali.git
+cd OdevPortali
+dotnet run --project OdevPortali
+```
+
+Tarayıcıda `http://localhost:5269` adresini açın.
+
+### Migration komutları
+
+`dotnet-ef` aracı projeye yerel araç olarak eklendi (`dotnet-tools.json`):
+
+```bash
+dotnet tool restore
+dotnet ef migrations add YeniMigration --project OdevPortali -o Data/Migrations
+dotnet ef database update --project OdevPortali
+```
+
+Visual Studio'da Package Manager Console'dan `Add-Migration` ve `Update-Database` komutları da kullanılabilir.
+
+Farklı bir SQL Server kullanmak için `OdevPortali/appsettings.json` dosyasındaki `DefaultConnection` değerini değiştirin.
+
+## Demo hesaplar
+
+Veritabanı boşsa uygulama aşağıdaki hesapları oluşturur. Bilgiler `appsettings.Development.json` dosyasındaki `Seed` bölümünden okunur.
+
+| Rol | E-posta | Şifre |
+|---|---|---|
+| Admin | `admin@odevportali.test` | `Demo123!` |
+| Öğretmen | `ogretmen@odevportali.test` | `Demo123!` |
+| Öğrenci | `ogrenci@odevportali.test` | `Demo123!` |
+
+Bunlara ek olarak `BSM301 - İnternet Programcılığı` dersi, bu derse kayıtlı demo öğrenci, örnek bir ödev ve bir duyuru oluşturulur.
+
+## Proje yapısı
+
+```
+OdevPortali/
+├── Areas/Admin/                  Yönetim paneli (Admin + Öğretmen)
+│   ├── Controllers/              AdminBase, Dashboard, Ders, Odev, Teslim, Duyuru, Kullanici
+│   └── Views/                    _AdminLayout ve sayfalar
+├── Controllers/                  Genel arayüz: Home, Account, Ogrenci
+├── Data/
+│   ├── AppDbContext.cs           DbSet'ler ve Fluent API ayarları
+│   ├── DbSeeder.cs               Migration uygulama ve demo veriler
+│   └── Migrations/
+├── Extensions/                   ClaimsPrincipal yardımcıları
+├── Models/
+│   ├── Entities/                 Veritabanı tabloları
+│   └── ViewModels/               Form ve ekran modelleri
+├── Repositories/
+│   ├── Abstract/                 IRepository<T>, özel arayüzler, IUnitOfWork
+│   └── Concrete/                 Repository<T>, özel repository'ler, UnitOfWork
+├── Services/                     DosyaService (yükleme, silme, yol güvenliği)
+├── Views/                        Genel arayüz sayfaları
+└── wwwroot/                      CSS, JS (AJAX yardımcıları), kütüphaneler
+```
+
+Controller'lar `DbContext`'i doğrudan kullanmaz. Bütün veri erişimi `IUnitOfWork` üzerinden yapılır ve kayıt `SaveAsync()` ile tek noktadan yapılır.
+
+## Veritabanı tasarımı
+
+```mermaid
+erDiagram
+    Kullanici ||--o{ Ders : "öğretmeni"
+    Kullanici ||--o{ DersKayit : "öğrencisi"
+    Ders ||--o{ DersKayit : ""
+    Ders ||--o{ Odev : ""
+    Odev ||--o{ Teslim : ""
+    Kullanici ||--o{ Teslim : "teslim eden"
+    Ders |o--o{ Duyuru : ""
+    Kullanici ||--o{ Duyuru : "yazar"
+
+    Kullanici {
+        int Id PK
+        string AdSoyad
+        string Email UK
+        string SifreHash
+        int Rol "Admin / Ogretmen / Ogrenci"
+        string OgrenciNo UK
+        bool AktifMi
+    }
+    Ders {
+        int Id PK
+        string Kod UK
+        string Ad
+        string Aciklama
+        bool AktifMi
+        int OgretmenId FK
+    }
+    DersKayit {
+        int Id PK
+        int DersId FK
+        int OgrenciId FK
+    }
+    Odev {
+        int Id PK
+        int DersId FK
+        string Baslik
+        string Aciklama
+        string EkDosyaYolu
+        datetime TeslimTarihi
+        int MaksPuan
+        bool GecTeslimeIzin
+        string IzinliUzantilar
+        int MaksDosyaBoyutuMB
+    }
+    Teslim {
+        int Id PK
+        int OdevId FK
+        int OgrenciId FK
+        string DosyaYolu
+        string OrijinalDosyaAdi
+        datetime TeslimTarihi
+        bool GecTeslimMi
+        int Puan
+        string GeriBildirim
+        int Durum "Bekliyor / Notlandirildi"
+    }
+    Duyuru {
+        int Id PK
+        int DersId FK "null ise genel duyuru"
+        int YazarId FK
+        string Baslik
+        string Icerik
+    }
+```
+
+Önemli kısıtlar:
+
+- `Kullanici.Email` ve `Ders.Kod` benzersizdir. `OgrenciNo` boş değilse benzersizdir (filtreli index).
+- `(DersId, OgrenciId)` ve `(OdevId, OgrenciId)` ikilileri benzersizdir. Bir öğrenci bir derse bir kez kaydolur, bir ödeve tek teslim kaydı olur. Yeniden yükleme mevcut kaydı günceller.
+- SQL Server'daki çoklu cascade yolu hatasını önlemek için kullanıcıya bağlı ilişkilerde `Restrict`, ders ve ödev altındaki kayıtlarda `Cascade` kullanılır.
+
+## İş paketleri
+
+| İş paketi | Projedeki karşılığı |
+|---|---|
+| Veritabanının tasarımı | `Models/Entities`, `Data/AppDbContext.cs` (Fluent API), yukarıdaki ER diyagramı |
+| Model ve ViewModel'lerin oluşturulması | `Models/Entities`, `Models/ViewModels` |
+| Veritabanı bağlantısı ve migration | `appsettings.json`, `Data/Migrations`, `DbSeeder` |
+| Repository yapısının oluşturulması | `Repositories/Abstract`, `Repositories/Concrete`, `Program.cs` içindeki DI kayıtları |
+| Yönetici (Admin) panelin tasarımı | `Areas/Admin/Views/Shared/_AdminLayout.cshtml` |
+| Cookie bazlı oturum açma ve yetkilendirme | `Program.cs` (cookie ve politikalar), `AccountController` |
+| Yönetici sayfalarının kodlanması | `Areas/Admin/Controllers` altındaki 6 controller |
+| En az bir bölümde AJAX | Notlandırma, canlı arama, aktif/pasif yapma, dosya yükleme |
+| Kodların GitHub'a yüklenmesi | Bu depo |
+
+## Ekran görüntüleri
+
+**Öğrenci ana sayfası:** sıradaki teslim, yaklaşan ödevler ve son notlar
+
+![Öğrenci ana sayfası](docs/ekranlar/ogrenci-ana-sayfa.jpg)
+
+**Ödev teslimi:** canlı geri sayım ve sürükle-bırak dosya alanı
+
+![Ödev teslimi](docs/ekranlar/ogrenci-teslim.jpg)
+
+**Not ve geri bildirim**
+
+![Not ve geri bildirim](docs/ekranlar/ogrenci-not.jpg)
+
+**Yönetim paneli: genel bakış**
+
+![Yönetim paneli](docs/ekranlar/admin-genel-bakis.jpg)
+
+**Yönetim paneli: bir ödevin teslimleri ve AJAX notlandırma**
+
+![Teslimler](docs/ekranlar/admin-teslimler.jpg)
