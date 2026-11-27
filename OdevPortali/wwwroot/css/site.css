@@ -1,0 +1,42 @@
+html { font-size: 15px; }
+@media (min-width: 768px) { html { font-size: 16px; } }
+
+body {
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background-color: #f6f7fb;
+}
+
+.card { border-radius: .75rem; }
+
+/* ---- Admin panel ---- */
+.admin-sidebar {
+    width: 250px;
+    min-height: 100vh;
+    background: #1e2a3b;
+}
+.admin-sidebar .nav-link {
+    color: #b8c2d3;
+    border-radius: .5rem;
+    padding: .55rem .9rem;
+}
+.admin-sidebar .nav-link:hover,
+.admin-sidebar .nav-link.active {
+    color: #fff;
+    background: rgba(255, 255, 255, .08);
+}
+.admin-sidebar .menu-baslik {
+    font-size: .7rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #6f7d94;
+    padding: 1rem .9rem .3rem;
+}
+.stat-card .stat-icon {
+    width: 48px; height: 48px;
+    display: grid; place-items: center;
+    border-radius: .75rem;
+    font-size: 1.4rem;
+}
+@media (max-width: 991.98px) {
+    .admin-sidebar { width: 100%; min-height: auto; }
+}
