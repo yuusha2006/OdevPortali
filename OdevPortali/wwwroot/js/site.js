@@ -1,4 +1,50 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+// ---------- Ortak AJAX yardımcıları ----------
 
-// Write your JavaScript code.
+// Sayfadaki anti-forgery token'ı (layout'ta @Html.AntiForgeryToken() ile basılır)
+function csrfToken() {
+    const el = document.querySelector('input[name="__RequestVerificationToken"]');
+    return el ? el.value : '';
+}
+
+// JSON POST (anti-forgery header'ı ile)
+async function postJson(url, data) {
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'RequestVerificationToken': csrfToken()
+        },
+        body: JSON.stringify(data ?? {})
+    });
+    if (!res.ok && res.headers.get('content-type')?.includes('application/json') !== true) {
+        throw new Error('Sunucu hatası: ' + res.status);
+    }
+    return res.json();
+}
+
+// Bootstrap toast bildirimi
+function bildirim(mesaj, tur = 'success') {
+    let kap = document.getElementById('toastKap');
+    if (!kap) {
+        kap = document.createElement('div');
+        kap.id = 'toastKap';
+        kap.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+        document.body.appendChild(kap);
+    }
+    const el = document.createElement('div');
+    el.className = `toast align-items-center text-bg-${tur} border-0`;
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="d-flex"><div class="toast-body"></div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div>`;
+    el.querySelector('.toast-body').textContent = mesaj;
+    kap.appendChild(el);
+    const t = new bootstrap.Toast(el, { delay: 3000 });
+    t.show();
+    el.addEventListener('hidden.bs.toast', () => el.remove());
+}
+
+// Silme formlarında onay sor
+document.addEventListener('submit', e => {
+    const msg = e.target.getAttribute('data-onay');
+    if (msg && !confirm(msg)) e.preventDefault();
+});

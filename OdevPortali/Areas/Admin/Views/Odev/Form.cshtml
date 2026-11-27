@@ -1,0 +1,76 @@
+@model OdevFormViewModel
+@{
+    var yeni = Model.Id == 0;
+}
+<div class="card border-0 shadow-sm" style="max-width: 900px">
+    <div class="card-body p-4">
+        <form asp-action="@(yeni ? "Create" : "Edit")" asp-route-id="@(yeni ? null : Model.Id)" method="post" enctype="multipart/form-data">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label asp-for="Baslik" class="form-label"></label>
+                    <input asp-for="Baslik" class="form-control" />
+                    <span asp-validation-for="Baslik" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="DersId" class="form-label"></label>
+                    <select asp-for="DersId" asp-items="Model.Dersler" class="form-select">
+                        <option value="">-- Ders seçin --</option>
+                    </select>
+                    <span asp-validation-for="DersId" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Aciklama" class="form-label"></label>
+                    <textarea asp-for="Aciklama" class="form-control" rows="6"></textarea>
+                    <span asp-validation-for="Aciklama" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="TeslimTarihi" class="form-label"></label>
+                    <input asp-for="TeslimTarihi" type="datetime-local" class="form-control" />
+                    <span asp-validation-for="TeslimTarihi" class="text-danger small"></span>
+                </div>
+                <div class="col-md-2">
+                    <label asp-for="MaksPuan" class="form-label"></label>
+                    <input asp-for="MaksPuan" class="form-control" />
+                    <span asp-validation-for="MaksPuan" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="IzinliUzantilar" class="form-label"></label>
+                    <input asp-for="IzinliUzantilar" class="form-control" placeholder=".pdf,.zip" />
+                    <span asp-validation-for="IzinliUzantilar" class="text-danger small"></span>
+                </div>
+                <div class="col-md-2">
+                    <label asp-for="MaksDosyaBoyutuMB" class="form-label"></label>
+                    <input asp-for="MaksDosyaBoyutuMB" class="form-control" />
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="EkDosya" class="form-label"></label>
+                    <input asp-for="EkDosya" type="file" class="form-control" />
+                    <span asp-validation-for="EkDosya" class="text-danger small"></span>
+                    @if (Model.MevcutEkDosyaYolu is not null)
+                    {
+                        <div class="small mt-2">
+                            <a asp-action="EkDosya" asp-route-id="@Model.Id"><i class="bi bi-paperclip"></i> Mevcut ek dosyayı indir</a>
+                            <div class="form-check d-inline-block ms-3">
+                                <input class="form-check-input" type="checkbox" name="ekDosyaSil" value="true" id="ekDosyaSil" />
+                                <label class="form-check-label" for="ekDosyaSil">Ek dosyayı kaldır</label>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check form-switch">
+                        <input asp-for="GecTeslimeIzin" class="form-check-input" role="switch" />
+                        <label asp-for="GecTeslimeIzin" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">@(yeni ? "Yayınla" : "Kaydet")</button>
+                <a asp-action="Index" class="btn btn-light">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

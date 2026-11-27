@@ -1,0 +1,43 @@
+@model List<Odev>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Ödev</th><th>Ders</th><th>Teslim Tarihi</th><th style="min-width:200px">Teslim Oranı</th><th class="text-center">Bekleyen</th><th></th></tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Ödev yok.</td></tr>
+                }
+                @foreach (var o in Model)
+                {
+                    var kayitli = o.Ders.Kayitlar.Count;
+                    var teslim = o.Teslimler.Count;
+                    var oran = kayitli == 0 ? 0 : (int)Math.Round(teslim * 100.0 / kayitli);
+                    var bekleyen = o.Teslimler.Count(t => t.Durum == TeslimDurumu.Bekliyor);
+                    <tr>
+                        <td class="fw-semibold">@o.Baslik</td>
+                        <td class="small">@o.Ders.Kod</td>
+                        <td class="small">@o.TeslimTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="height:8px" role="progressbar" aria-valuenow="@oran" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="progress-bar" style="width:@oran%"></div>
+                                </div>
+                                <span class="small text-muted">@teslim/@kayitli</span>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            @if (bekleyen > 0) { <span class="badge text-bg-warning">@bekleyen</span> } else { <span class="text-muted">-</span> }
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Odev" asp-route-id="@o.Id" class="btn btn-sm btn-primary">İncele</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

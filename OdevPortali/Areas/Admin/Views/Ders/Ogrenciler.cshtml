@@ -1,0 +1,58 @@
+@model DersOgrencileriViewModel
+
+<a asp-action="Index" class="btn btn-link px-0 mb-2"><i class="bi bi-arrow-left"></i> Derslere dön</a>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">Kayıtlı Öğrenciler (@Model.Kayitlilar.Count)</div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Öğrenci No</th><th>Ad Soyad</th><th>E-posta</th><th>Kayıt</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Kayitlilar.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">Bu derse kayıtlı öğrenci yok.</td></tr>
+                        }
+                        @foreach (var k in Model.Kayitlilar)
+                        {
+                            <tr>
+                                <td>@k.OgrenciNo</td>
+                                <td>@k.AdSoyad</td>
+                                <td class="small">@k.Email</td>
+                                <td class="small">@k.Tarih.ToString("dd.MM.yyyy")</td>
+                                <td class="text-end">
+                                    <form asp-action="OgrenciCikar" method="post" data-onay="@k.AdSoyad dersten çıkarılsın mı?">
+                                        <input type="hidden" name="kayitId" value="@k.KayitId" />
+                                        <button class="btn btn-sm btn-outline-danger" title="Çıkar"><i class="bi bi-person-dash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-semibold">Öğrenci Ekle</div>
+            <div class="card-body">
+                @if (!Model.EklenebilirOgrenciler.Any())
+                {
+                    <p class="text-muted small mb-0">Eklenebilecek öğrenci yok.</p>
+                }
+                else
+                {
+                    <form asp-action="OgrenciEkle" method="post">
+                        <input type="hidden" name="dersId" value="@Model.DersId" />
+                        <select name="ogrenciId" asp-items="Model.EklenebilirOgrenciler" class="form-select mb-3" required></select>
+                        <button class="btn btn-primary w-100"><i class="bi bi-person-plus me-1"></i>Ekle</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>

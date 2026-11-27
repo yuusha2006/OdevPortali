@@ -1,0 +1,161 @@
+@model OdevTeslimleriViewModel
+@{
+    var o = Model.Odev;
+}
+
+<a asp-action="Index" class="btn btn-link px-0 mb-2"><i class="bi bi-arrow-left"></i> Tüm teslimler</a>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted">@o.Ders.Kod - @o.Ders.Ad</div>
+                <h2 class="h5 mt-1">@o.Baslik</h2>
+                <div class="small">
+                    Son teslim: <strong>@o.TeslimTarihi.ToString("dd.MM.yyyy HH:mm")</strong> ·
+                    Maks. puan: <strong>@o.MaksPuan</strong> ·
+                    Geç teslim: <strong>@(o.GecTeslimeIzin ? "Açık" : "Kapalı")</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-4 col-md-2"><div class="card border-0 shadow-sm h-100 text-center"><div class="card-body"><div class="fs-4 fw-semibold text-success">@Model.TeslimEden</div><div class="small text-muted">Teslim eden</div></div></div></div>
+    <div class="col-4 col-md-2"><div class="card border-0 shadow-sm h-100 text-center"><div class="card-body"><div class="fs-4 fw-semibold text-danger">@Model.TeslimEtmeyen</div><div class="small text-muted">Teslim etmeyen</div></div></div></div>
+    <div class="col-4 col-md-2"><div class="card border-0 shadow-sm h-100 text-center"><div class="card-body"><div class="fs-4 fw-semibold text-primary" id="notlananSayi">@Model.Notlanan</div><div class="small text-muted">Notlanan</div></div></div></div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Öğrenci No</th><th>Ad Soyad</th><th>Teslim</th><th>Dosya</th><th>Puan</th><th class="text-end"></th></tr>
+            </thead>
+            <tbody>
+                @if (!Model.Satirlar.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Bu derse kayıtlı öğrenci yok.</td></tr>
+                }
+                @foreach (var s in Model.Satirlar)
+                {
+                    var t = s.Teslim;
+                    <tr>
+                        <td>@s.OgrenciNo</td>
+                        <td>@s.AdSoyad</td>
+                        @if (t is null)
+                        {
+                            <td colspan="4"><span class="badge text-bg-light text-danger border">Teslim etmedi</span></td>
+                        }
+                        else
+                        {
+                            <td class="small">
+                                @t.TeslimTarihi.ToString("dd.MM.yyyy HH:mm")
+                                @if (t.GecTeslimMi) { <span class="badge text-bg-danger ms-1">Geç</span> }
+                                @if (!string.IsNullOrEmpty(t.OgrenciNotu))
+                                {
+                                    <i class="bi bi-chat-left-text text-muted ms-1" title="@t.OgrenciNotu"></i>
+                                }
+                            </td>
+                            <td class="small">
+                                <a asp-action="Indir" asp-route-id="@t.Id"><i class="bi bi-download me-1"></i>@t.OrijinalDosyaAdi</a>
+                            </td>
+                            <td id="puan-@t.Id">
+                                @if (t.Puan.HasValue) { <span class="badge text-bg-success">@t.Puan / @o.MaksPuan</span> }
+                                else { <span class="badge text-bg-warning">Bekliyor</span> }
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-notlandir"
+                                        data-id="@t.Id" data-ad="@s.AdSoyad" data-puan="@t.Puan" data-geribildirim="@t.GeriBildirim">
+                                    <i class="bi bi-pencil-square me-1"></i>Notlandır
+                                </button>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Notlandırma modalı (AJAX) -->
+<div class="modal fade" id="notModal" tabindex="-1" aria-labelledby="notModalBaslik" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" id="notForm">
+            <div class="modal-header">
+                <h5 class="modal-title" id="notModalBaslik">Notlandır</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="notTeslimId" />
+                <div class="mb-3">
+                    <label for="notPuan" class="form-label">Puan (0 - @o.MaksPuan)</label>
+                    <input type="number" class="form-control" id="notPuan" min="0" max="@o.MaksPuan" required />
+                </div>
+                <div class="mb-1">
+                    <label for="notGeriBildirim" class="form-label">Geri bildirim</label>
+                    <textarea class="form-control" id="notGeriBildirim" rows="4" maxlength="2000"></textarea>
+                </div>
+                <div class="text-danger small" id="notHata"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Vazgeç</button>
+                <button type="submit" class="btn btn-primary" id="notKaydet">Kaydet</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    (() => {
+        const modalEl = document.getElementById('notModal');
+        const modal = new bootstrap.Modal(modalEl);
+        const notlandirUrl = '@Url.Action("Notlandir")';
+
+        document.querySelectorAll('.btn-notlandir').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('notTeslimId').value = btn.dataset.id;
+                document.getElementById('notPuan').value = btn.dataset.puan || '';
+                document.getElementById('notGeriBildirim').value = btn.dataset.geribildirim || '';
+                document.getElementById('notModalBaslik').textContent = 'Notlandır: ' + btn.dataset.ad;
+                document.getElementById('notHata').textContent = '';
+                modal.show();
+            });
+        });
+
+        document.getElementById('notForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const id = document.getElementById('notTeslimId').value;
+            const kaydetBtn = document.getElementById('notKaydet');
+            kaydetBtn.disabled = true;
+            try {
+                const sonuc = await postJson(notlandirUrl, {
+                    teslimId: parseInt(id),
+                    puan: parseInt(document.getElementById('notPuan').value),
+                    geriBildirim: document.getElementById('notGeriBildirim').value
+                });
+                if (!sonuc.basarili) {
+                    document.getElementById('notHata').textContent = sonuc.mesaj;
+                    return;
+                }
+                // Sayfayı yenilemeden satırı güncelle
+                const hucre = document.getElementById('puan-' + id);
+                const ilkKez = hucre.querySelector('.text-bg-warning') !== null;
+                hucre.innerHTML = `<span class="badge text-bg-success">${sonuc.puan} / ${sonuc.maksPuan}</span>`;
+                const btn = document.querySelector(`.btn-notlandir[data-id="${id}"]`);
+                btn.dataset.puan = sonuc.puan;
+                btn.dataset.geribildirim = sonuc.geriBildirim ?? '';
+                if (ilkKez) {
+                    const sayac = document.getElementById('notlananSayi');
+                    sayac.textContent = parseInt(sayac.textContent) + 1;
+                }
+                modal.hide();
+                bildirim(sonuc.mesaj);
+            } catch (err) {
+                document.getElementById('notHata').textContent = 'Bir hata oluştu, tekrar deneyin.';
+            } finally {
+                kaydetBtn.disabled = false;
+            }
+        });
+    })();
+</script>
+}

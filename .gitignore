@@ -486,9 +486,8 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Claude Code yerel ayarlarý
+# Claude Code local settings
 .claude/
 
-# Yüklenen dosyalar
-OdevPortali/wwwroot/uploads/*
-!OdevPortali/wwwroot/uploads/.gitkeep
+# Uploaded files
+OdevPortali/App_Data/

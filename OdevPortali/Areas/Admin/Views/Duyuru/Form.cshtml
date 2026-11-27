@@ -1,0 +1,41 @@
+@model DuyuruFormViewModel
+@{
+    var yeni = Model.Id == 0;
+}
+<div class="card border-0 shadow-sm" style="max-width: 760px">
+    <div class="card-body p-4">
+        <form asp-action="@(yeni ? "Create" : "Edit")" asp-route-id="@(yeni ? null : Model.Id)" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+            <div class="mb-3">
+                <label asp-for="DersId" class="form-label"></label>
+                <select asp-for="DersId" asp-items="Model.Dersler" class="form-select">
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <option value="">Genel duyuru (tüm site)</option>
+                    }
+                    else
+                    {
+                        <option value="">-- Ders seçin --</option>
+                    }
+                </select>
+                <span asp-validation-for="DersId" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Baslik" class="form-label"></label>
+                <input asp-for="Baslik" class="form-control" />
+                <span asp-validation-for="Baslik" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Icerik" class="form-label"></label>
+                <textarea asp-for="Icerik" class="form-control" rows="6"></textarea>
+                <span asp-validation-for="Icerik" class="text-danger small"></span>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">@(yeni ? "Yayınla" : "Kaydet")</button>
+                <a asp-action="Index" class="btn btn-light">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

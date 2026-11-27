@@ -1,0 +1,28 @@
+@model List<Kullanici>
+@{
+    var benimId = User.GetUserId();
+    string RolAdi(Rol r) => r switch { Rol.Admin => "Admin", Rol.Ogretmen => "Öğretmen", _ => "Öğrenci" };
+    string RolRenk(Rol r) => r switch { Rol.Admin => "danger", Rol.Ogretmen => "info", _ => "secondary" };
+}
+@if (!Model.Any())
+{
+    <tr><td colspan="6" class="text-center text-muted py-4">Kullanıcı bulunamadı.</td></tr>
+}
+@foreach (var k in Model)
+{
+    <tr>
+        <td>@k.AdSoyad</td>
+        <td class="small">@k.Email</td>
+        <td><span class="badge text-bg-@RolRenk(k.Rol)">@RolAdi(k.Rol)</span></td>
+        <td class="small">@k.OgrenciNo</td>
+        <td>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input aktiflik" type="checkbox" role="switch" data-id="@k.Id"
+                       aria-label="@k.AdSoyad aktif" @(k.AktifMi ? "checked" : "") @(k.Id == benimId ? "disabled" : "") />
+            </div>
+        </td>
+        <td class="text-end">
+            <a asp-action="Edit" asp-route-id="@k.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle"><i class="bi bi-pencil"></i></a>
+        </td>
+    </tr>
+}
