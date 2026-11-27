@@ -84,7 +84,7 @@ public class AccountController : Controller
     {
         if (!ModelState.IsValid) return View(model);
 
-        var email = model.Email.Trim().ToLower();
+        var email = model.Email.Trim().ToLowerInvariant();
         if (await _uow.Kullanicilar.AnyAsync(k => k.Email == email))
         {
             ModelState.AddModelError(nameof(model.Email), "Bu e-posta adresi zaten kayıtlı.");

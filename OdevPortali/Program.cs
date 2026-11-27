@@ -65,6 +65,15 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// Tarih/sayı biçimleri Türkçe (ör. "04 Aralık Cuma")
+var trKultur = new System.Globalization.CultureInfo("tr-TR");
+app.UseRequestLocalization(new Microsoft.AspNetCore.Builder.RequestLocalizationOptions
+{
+    DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(trKultur),
+    SupportedCultures = new[] { trKultur },
+    SupportedUICultures = new[] { trKultur }
+});
+
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseStatusCodePagesWithReExecute("/Home/StatusCode", "?code={0}");

@@ -2,7 +2,7 @@
 @{
     var benimId = User.GetUserId();
     string RolAdi(Rol r) => r switch { Rol.Admin => "Admin", Rol.Ogretmen => "Öğretmen", _ => "Öğrenci" };
-    string RolRenk(Rol r) => r switch { Rol.Admin => "danger", Rol.Ogretmen => "info", _ => "secondary" };
+    string RolRenk(Rol r) => r switch { Rol.Admin => "dark", Rol.Ogretmen => "primary", _ => "light border" };
 }
 @if (!Model.Any())
 {
