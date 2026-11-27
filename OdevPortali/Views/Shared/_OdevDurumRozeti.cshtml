@@ -1,0 +1,24 @@
+@model OgrenciOdevItem
+@switch (Model.Durum)
+{
+    case OgrenciOdevDurumu.Notlandirildi:
+        <span class="badge text-bg-success"><i class="bi bi-check2-all me-1"></i>Notlandırıldı: @Model.Teslim!.Puan / @Model.Odev.MaksPuan</span>
+        break;
+    case OgrenciOdevDurumu.TeslimEdildi:
+        <span class="badge text-bg-primary"><i class="bi bi-check2 me-1"></i>Teslim edildi</span>
+        @if (Model.Teslim!.GecTeslimMi) { <span class="badge text-bg-danger ms-1">Geç</span> }
+        break;
+    case OgrenciOdevDurumu.SuresiDoldu:
+        <span class="badge text-bg-secondary"><i class="bi bi-x-circle me-1"></i>Süresi doldu</span>
+        break;
+    default:
+        @if (Model.Odev.SuresiDolduMu)
+        {
+            <span class="badge text-bg-danger"><i class="bi bi-alarm me-1"></i>Gecikti (geç teslim açık)</span>
+        }
+        else
+        {
+            <span class="badge text-bg-warning"><i class="bi bi-hourglass-split me-1"></i>Teslim bekleniyor</span>
+        }
+        break;
+}

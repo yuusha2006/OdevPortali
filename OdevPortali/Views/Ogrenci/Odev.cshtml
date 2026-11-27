@@ -1,0 +1,197 @@
+@model OgrenciOdevItem
+@{
+    var o = Model.Odev;
+    var t = Model.Teslim;
+    ViewData["Title"] = o.Baslik;
+}
+<a asp-action="Odevler" class="btn btn-link px-0 mb-2"><i class="bi bi-arrow-left"></i> Ödevlerim</a>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <div class="small text-muted mb-1">@o.Ders.Kod - @o.Ders.Ad · @o.Ders.Ogretmen.AdSoyad</div>
+                <h1 class="h4">@o.Baslik</h1>
+                <div class="mb-3"><partial name="_OdevDurumRozeti" model="Model" /></div>
+
+                <dl class="row small mb-3">
+                    <dt class="col-sm-4">Son teslim</dt>
+                    <dd class="col-sm-8">
+                        @o.TeslimTarihi.ToString("dd.MM.yyyy HH:mm")
+                        @if (!o.SuresiDolduMu)
+                        {
+                            <span class="text-muted">(<span id="gerisayim" data-bitis="@o.TeslimTarihi.ToString("o")"></span>)</span>
+                        }
+                    </dd>
+                    <dt class="col-sm-4">Maksimum puan</dt>
+                    <dd class="col-sm-8">@o.MaksPuan</dd>
+                    <dt class="col-sm-4">Kabul edilen dosyalar</dt>
+                    <dd class="col-sm-8">@o.IzinliUzantilar (en fazla @o.MaksDosyaBoyutuMB MB)</dd>
+                    <dt class="col-sm-4">Geç teslim</dt>
+                    <dd class="col-sm-8">@(o.GecTeslimeIzin ? "Kabul ediliyor (geç olarak işaretlenir)" : "Kabul edilmiyor")</dd>
+                </dl>
+
+                <h2 class="h6">Açıklama</h2>
+                <p style="white-space: pre-line">@o.Aciklama</p>
+
+                @if (o.EkDosyaYolu is not null)
+                {
+                    <a asp-action="EkDosya" asp-route-id="@o.Id" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-paperclip me-1"></i>Ödev dosyasını indir
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        @if (t is not null)
+        {
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white fw-semibold">Teslimim</div>
+                <div class="card-body">
+                    <p class="mb-1">
+                        <a asp-action="TeslimIndir" asp-route-id="@t.Id"><i class="bi bi-file-earmark-arrow-down me-1"></i>@t.OrijinalDosyaAdi</a>
+                    </p>
+                    <p class="small text-muted mb-2">
+                        @t.TeslimTarihi.ToString("dd.MM.yyyy HH:mm")
+                        @if (t.GecTeslimMi) { <span class="badge text-bg-danger ms-1">Geç</span> }
+                    </p>
+                    @if (!string.IsNullOrEmpty(t.OgrenciNotu))
+                    {
+                        <p class="small mb-0"><strong>Notunuz:</strong> @t.OgrenciNotu</p>
+                    }
+                    @if (t.Durum == TeslimDurumu.Notlandirildi)
+                    {
+                        <hr />
+                        <div class="d-flex align-items-baseline gap-2">
+                            <span class="display-6 fw-semibold text-success">@t.Puan</span>
+                            <span class="text-muted">/ @o.MaksPuan</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(t.GeriBildirim))
+                        {
+                            <div class="alert alert-light border small mt-2 mb-0">
+                                <strong>Öğretmen geri bildirimi:</strong><br />@t.GeriBildirim
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        }
+
+        @if (Model.YuklemeYapilabilir)
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-semibold">@(t is null ? "Ödevi Teslim Et" : "Dosyayı Değiştir")</div>
+                <div class="card-body">
+                    @if (o.SuresiDolduMu)
+                    {
+                        <div class="alert alert-warning small py-2">Teslim süresi geçti. Yüklemeniz <strong>geç teslim</strong> olarak işaretlenecek.</div>
+                    }
+                    <form id="teslimForm" asp-action="TeslimYukle" method="post" enctype="multipart/form-data">
+                        <input type="hidden" name="OdevId" value="@o.Id" />
+                        <div class="mb-3">
+                            <label for="dosya" class="form-label">Dosya</label>
+                            <input type="file" class="form-control" id="dosya" name="Dosya" required
+                                   accept="@o.IzinliUzantilar" data-maks-mb="@o.MaksDosyaBoyutuMB" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="ogrenciNotu" class="form-label">Not (isteğe bağlı)</label>
+                            <textarea class="form-control" id="ogrenciNotu" name="OgrenciNotu" rows="2" maxlength="1000"></textarea>
+                        </div>
+                        <div class="progress mb-3 d-none" id="yuklemeIlerleme" style="height: 20px" role="progressbar" aria-label="Yükleme ilerlemesi">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%">0%</div>
+                        </div>
+                        <div class="text-danger small mb-2" id="teslimHata"></div>
+                        <button type="submit" class="btn btn-primary w-100" id="teslimBtn">
+                            <i class="bi bi-cloud-upload me-1"></i>@(t is null ? "Teslim Et" : "Yeni Dosyayı Yükle")
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+        else if (t is null)
+        {
+            <div class="alert alert-secondary">Teslim süresi doldu, bu ödeve artık yükleme yapılamaz.</div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Geri sayım
+    (() => {
+        const el = document.getElementById('gerisayim');
+        if (!el) return;
+        const bitis = new Date(el.dataset.bitis);
+        const guncelle = () => {
+            let fark = Math.floor((bitis - new Date()) / 1000);
+            if (fark <= 0) { el.textContent = 'süre doldu'; return; }
+            const g = Math.floor(fark / 86400); fark %= 86400;
+            const s = Math.floor(fark / 3600); fark %= 3600;
+            const d = Math.floor(fark / 60);
+            el.textContent = (g > 0 ? `${g} gün ` : '') + `${s} saat ${d} dk kaldı`;
+        };
+        guncelle();
+        setInterval(guncelle, 30000);
+    })();
+
+    // AJAX dosya yükleme (ilerleme çubuğu ile)
+    (() => {
+        const form = document.getElementById('teslimForm');
+        if (!form) return;
+        const dosya = document.getElementById('dosya');
+        const hata = document.getElementById('teslimHata');
+        const btn = document.getElementById('teslimBtn');
+        const kap = document.getElementById('yuklemeIlerleme');
+        const bar = kap.querySelector('.progress-bar');
+
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            hata.textContent = '';
+            const f = dosya.files[0];
+            if (!f) { hata.textContent = 'Lütfen bir dosya seçin.'; return; }
+
+            const maksMb = parseInt(dosya.dataset.maksMb);
+            if (f.size > maksMb * 1024 * 1024) { hata.textContent = `Dosya en fazla ${maksMb} MB olabilir.`; return; }
+            const izinli = dosya.accept.split(',').map(x => x.trim().toLowerCase());
+            const uzanti = '.' + f.name.split('.').pop().toLowerCase();
+            if (!izinli.includes(uzanti)) { hata.textContent = `Kabul edilen dosyalar: ${dosya.accept}`; return; }
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', form.action);
+            xhr.setRequestHeader('RequestVerificationToken', csrfToken());
+            xhr.responseType = 'json';
+
+            xhr.upload.addEventListener('progress', ev => {
+                if (!ev.lengthComputable) return;
+                const yuzde = Math.round(ev.loaded * 100 / ev.total);
+                bar.style.width = yuzde + '%';
+                bar.textContent = yuzde + '%';
+            });
+            xhr.addEventListener('load', () => {
+                const sonuc = xhr.response;
+                if (xhr.status === 200 && sonuc?.basarili) {
+                    bildirim(sonuc.mesaj, sonuc.gec ? 'warning' : 'success');
+                    setTimeout(() => location.reload(), 1200);
+                } else {
+                    hata.textContent = sonuc?.mesaj ?? 'Yükleme başarısız oldu.';
+                    btn.disabled = false;
+                    kap.classList.add('d-none');
+                }
+            });
+            xhr.addEventListener('error', () => {
+                hata.textContent = 'Bağlantı hatası, tekrar deneyin.';
+                btn.disabled = false;
+                kap.classList.add('d-none');
+            });
+
+            btn.disabled = true;
+            kap.classList.remove('d-none');
+            bar.style.width = '0%';
+            bar.textContent = '0%';
+            xhr.send(new FormData(form));
+        });
+    })();
+</script>
+}
