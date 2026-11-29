@@ -149,7 +149,7 @@ public static class DemoVeriSeeder
                 {
                     var iade = rnd.NextDouble() < 0.12;
                     var puan = iade ? rnd.Next(20, 50) : rnd.Next(55, 101);
-                    t.Puan = puan;
+                    t.Puan = iade ? null : puan; // iade edilen teslime puan verilmez
                     t.Durum = iade ? TeslimDurumu.IadeEdildi : TeslimDurumu.Notlandirildi;
                     t.GeriBildirim = puan >= 70 ? olumluGeri[rnd.Next(olumluGeri.Length)] : zayifGeri[rnd.Next(zayifGeri.Length)];
                     var notBasi = Max(teslimTarihi, odev.TeslimTarihi);

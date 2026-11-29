@@ -23,8 +23,8 @@ Projede üç rol var. Admin ve Öğretmen **yönetim panelini**, Öğrenci **gen
 | Rol | Yapabildikleri |
 |---|---|
 | **Admin** | Kullanıcıları yönetir: öğretmen hesabı açar, rol atar, hesabı aktif/pasif yapar. Bütün dersleri, ödevleri ve duyuruları yönetir. Siteye genel duyuru yayınlar. |
-| **Öğretmen** | Yalnızca kendi derslerini yönetir. Ödev yayınlar (açıklama, ek dosya, teslim tarihi, kabul edilen dosya türleri, boyut sınırı, geç teslim izni). Teslimleri indirir, teslim etmeyen öğrencileri görür, puan ve geri bildirim verir. Ders duyurusu yayınlar. |
-| **Öğrenci** | Kayıt olur, öğretmenin verdiği ders koduyla derse katılır. Ödevlerini filtreler (bekleyen, teslim edilen, kaçırılan) ve kalan süreyi görür. Dosyasını sürükle-bırak ile yükler, not verilene kadar değiştirebilir. Notunu ve geri bildirimi okur. |
+| **Öğretmen** | Yalnızca kendi derslerini yönetir. Ödev yayınlar (açıklama, ek dosya, teslim tarihi, kabul edilen dosya türleri, boyut sınırı, geç teslim izni). Teslimleri indirir, teslim etmeyen öğrencileri görür, puan ve geri bildirim verir. Eksik bir teslimi açıklamasıyla birlikte öğrenciye iade edebilir. Ders duyurusu yayınlar. |
+| **Öğrenci** | Kayıt olur, öğretmenin verdiği ders koduyla derse katılır. Ödevlerini filtreler (bekleyen, teslim edilen, kaçırılan) ve kalan süreyi görür. Dosyasını sürükle-bırak ile yükler, not verilene kadar değiştirebilir. İade edilen teslimi düzeltip yeniden yükler. **Notlarım** sayfasında bütün notlarını, ders ortalamalarını ve genel ortalamasını görür. |
 
 Bütün roller **Profilim** sayfasından adlarını güncelleyebilir ve mevcut şifrelerini doğrulayarak şifrelerini değiştirebilir. Yönetim panelinin genel bakış sayfasında ders başına teslim durumu ve teslimlerin dağılımı grafiklerle (Chart.js) gösterilir.
 
@@ -35,14 +35,15 @@ Piyasadaki örneklerden (Google Classroom, Moodle, Canvas) alınan özellikler:
 - Geç teslim işareti ve isteğe bağlı geç teslim izni
 - Dosya türü ve boyut sınırı
 - Not verilene kadar teslimi yeniden yükleyebilme
+- Teslimi iade etme ve öğrencinin düzeltip yeniden yüklemesi (Classroom'daki "Return")
 - Teslim tarihine canlı geri sayım
 
 ### AJAX kullanılan yerler
 
 | Ekran | İşlem |
 |---|---|
-| Admin → Teslimler | Notlandırma penceresi. Puan ve geri bildirim sayfa yenilenmeden kaydedilir, tablo yerinde güncellenir. |
-| Admin → Kullanıcılar | Yazdıkça filtrelenen canlı arama (partial view döner) |
+| Admin → Teslimler | Değerlendirme penceresi. Notlandırma veya iade kararı, puan ve geri bildirim sayfa yenilenmeden kaydedilir, tablo ve "Notlanan" sayacı yerinde güncellenir. |
+| Admin → Kullanıcılar | Yazdıkça filtrelenen canlı arama ve sayfa geçişi. Tablo ve sayfalama tek bir partial view olarak döner. |
 | Admin → Genel bakış | Grafik verisi sayfa açıldıktan sonra JSON olarak çekilir (`Dashboard/Istatistik`) |
 | Admin → Kullanıcılar | Hesabı aktif/pasif yapan anahtar |
 | Öğrenci → Ödev detayı | İlerleme çubuklu dosya yükleme (`XMLHttpRequest` + `FormData`) |
@@ -56,6 +57,10 @@ Bütün AJAX istekleri anti-forgery token'ı `RequestVerificationToken` header'�
 - Yetkilendirme rol politikalarıyla yapılır: `AdminPolicy`, `PanelPolicy`, `OgrenciPolicy`. Öğretmenin başka öğretmenin dersine erişimi controller'da ayrıca kontrol edilir.
 - Yüklenen dosyalar `wwwroot` dışında (`App_Data/uploads`) GUID adlarla saklanır. URL ile doğrudan açılamaz, yalnızca yetki kontrolü yapan action'lar üzerinden indirilir. Dosya yolları path traversal'a karşı kontrol edilir.
 - Bütün POST işlemlerinde `[ValidateAntiForgeryToken]` kullanılır.
+
+### Sayfalama
+
+Uzun listeler (Admin → Kullanıcılar, Ödevler, Teslimler) 10'ar kayıtlık sayfalara bölünür. Sayfalama veritabanında yapılır: generic repository'deki `SayfalaAsync` önce toplam kaydı sayar (`COUNT`), sonra yalnızca istenen sayfayı çeker (SQL Server'da `OFFSET ... FETCH NEXT`). Sonuç `SayfaliListe<T>` olarak döner. Ortak `_Sayfalama` partial'ı sayfa linklerini mevcut filtreleri koruyarak üretir.
 
 ## Kullanılan teknolojiler
 
@@ -158,11 +163,13 @@ OdevPortali/
 │   └── Migrations/
 ├── Extensions/                   ClaimsPrincipal yardımcıları
 ├── Models/
+│   ├── SayfaliListe.cs           Sayfalama sonucu (kayıtlar + sayfa bilgisi)
 │   ├── Entities/                 Veritabanı tabloları
 │   └── ViewModels/               Form ve ekran modelleri
 ├── Repositories/
 │   ├── Abstract/                 IRepository<T>, özel arayüzler, IUnitOfWork
 │   └── Concrete/                 Repository<T>, özel repository'ler, UnitOfWork
+│   └── SayfalamaExtensions.cs    IQueryable için SayfalaAsync
 ├── Services/                     DosyaService (yükleme, silme, yol güvenliği)
 ├── Views/                        Genel arayüz sayfaları
 └── wwwroot/                      CSS, JS (AJAX yardımcıları), kütüphaneler
@@ -227,7 +234,7 @@ erDiagram
         bool GecTeslimMi
         int Puan
         string GeriBildirim
-        int Durum "Bekliyor / Notlandirildi"
+        int Durum "Bekliyor / Notlandirildi / IadeEdildi"
     }
     Duyuru {
         int Id PK
@@ -254,7 +261,7 @@ erDiagram
 | Repository yapısının oluşturulması | `Repositories/Abstract`, `Repositories/Concrete`, `Program.cs` içindeki DI kayıtları |
 | Yönetici (Admin) panelin tasarımı | `Areas/Admin/Views/Shared/_AdminLayout.cshtml` |
 | Cookie bazlı oturum açma ve yetkilendirme | `Program.cs` (cookie ve politikalar), `AccountController` (giriş, kayıt, profil ve şifre değiştirme) |
-| Yönetici sayfalarının kodlanması | `Areas/Admin/Controllers` altındaki 6 controller |
+| Yönetici sayfalarının kodlanması | `Areas/Admin/Controllers` altındaki 6 controller, listelerde sayfalama |
 | En az bir bölümde AJAX | Notlandırma, canlı arama, aktif/pasif yapma, dosya yükleme, genel bakış grafikleri |
 | Kodların GitHub'a yüklenmesi | Bu depo |
 

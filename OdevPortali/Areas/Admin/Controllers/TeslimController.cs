@@ -19,14 +19,15 @@ public class TeslimController : AdminBaseController
     }
 
     /// <summary>Ödev bazında teslim özetleri.</summary>
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int sayfa = 1)
     {
-        var odevler = await _uow.Odevler.Query()
-            .Where(o => AdminMi || o.Ders.OgretmenId == AktifKullaniciId)
+        var adminMi = AdminMi;
+        var benimId = AktifKullaniciId;
+        var odevler = await _uow.Odevler.SayfalaAsync(sayfa, 10, q => q
+            .Where(o => adminMi || o.Ders.OgretmenId == benimId)
             .Include(o => o.Ders).ThenInclude(d => d.Kayitlar)
             .Include(o => o.Teslimler)
-            .OrderByDescending(o => o.TeslimTarihi)
-            .ToListAsync();
+            .OrderByDescending(o => o.TeslimTarihi).ThenBy(o => o.Id));
         ViewData["Title"] = "Teslimler";
         return View(odevler);
     }
@@ -70,19 +71,33 @@ public class TeslimController : AdminBaseController
             return NotFound(new { basarili = false, mesaj = "Teslim bulunamadı." });
         if (!AdminMi && teslim.Odev.Ders.OgretmenId != AktifKullaniciId)
             return StatusCode(403, new { basarili = false, mesaj = "Bu teslimi notlandırma yetkiniz yok." });
-        if (!ModelState.IsValid || model.Puan < 0 || model.Puan > teslim.Odev.MaksPuan)
-            return BadRequest(new { basarili = false, mesaj = $"Puan 0 ile {teslim.Odev.MaksPuan} arasında olmalıdır." });
+        var geriBildirim = string.IsNullOrWhiteSpace(model.GeriBildirim) ? null : model.GeriBildirim.Trim();
 
-        teslim.Puan = model.Puan;
-        teslim.GeriBildirim = string.IsNullOrWhiteSpace(model.GeriBildirim) ? null : model.GeriBildirim.Trim();
-        teslim.Durum = TeslimDurumu.Notlandirildi;
+        if (model.IadeEt)
+        {
+            // İade: puan verilmez, öğrenci neyi düzelteceğini geri bildirimden okur ve yeniden yükler
+            if (geriBildirim is null)
+                return BadRequest(new { basarili = false, mesaj = "İade ederken öğrencinin neyi düzelteceğini geri bildirime yazın." });
+            teslim.Puan = null;
+            teslim.Durum = TeslimDurumu.IadeEdildi;
+        }
+        else
+        {
+            if (!ModelState.IsValid || model.Puan is null || model.Puan < 0 || model.Puan > teslim.Odev.MaksPuan)
+                return BadRequest(new { basarili = false, mesaj = $"Puan 0 ile {teslim.Odev.MaksPuan} arasında olmalıdır." });
+            teslim.Puan = model.Puan;
+            teslim.Durum = TeslimDurumu.Notlandirildi;
+        }
+
+        teslim.GeriBildirim = geriBildirim;
         teslim.NotlandirmaTarihi = DateTime.Now;
         await _uow.SaveAsync();
 
         return Json(new
         {
             basarili = true,
-            mesaj = "Not kaydedildi.",
+            mesaj = model.IadeEt ? "Teslim iade edildi. Öğrenci dosyasını yeniden yükleyebilir." : "Not kaydedildi.",
+            durum = teslim.Durum.ToString(),
             puan = teslim.Puan,
             maksPuan = teslim.Odev.MaksPuan,
             geriBildirim = teslim.GeriBildirim

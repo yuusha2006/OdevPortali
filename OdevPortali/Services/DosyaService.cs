@@ -6,7 +6,8 @@ public class DosyaService : IDosyaService
 
     public DosyaService(IWebHostEnvironment env)
     {
-        _kok = Path.Combine(env.ContentRootPath, "App_Data", "uploads");
+        // GetFullPath: TamYol'daki karşılaştırma için kök de aynı biçimde (normalize) tutulur
+        _kok = Path.GetFullPath(Path.Combine(env.ContentRootPath, "App_Data", "uploads"));
         Directory.CreateDirectory(_kok);
     }
 
@@ -34,8 +35,8 @@ public class DosyaService : IDosyaService
     public string? TamYol(string goreliYol)
     {
         var tam = Path.GetFullPath(Path.Combine(_kok, goreliYol));
-        // Path traversal koruması
-        return tam.StartsWith(_kok, StringComparison.OrdinalIgnoreCase) ? tam : null;
+        // Path traversal koruması: yol, uploads klasörünün İÇİNDE olmalı ("uploads2" gibi komşu klasörler de reddedilir)
+        return tam.StartsWith(_kok + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? tam : null;
     }
 
     public bool UzantiGecerli(string dosyaAdi, string izinliUzantilar)
