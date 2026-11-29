@@ -59,13 +59,23 @@
                                 <a asp-action="Indir" asp-route-id="@t.Id"><i class="bi bi-download me-1"></i>@t.OrijinalDosyaAdi</a>
                             </td>
                             <td id="puan-@t.Id">
-                                @if (t.Puan.HasValue) { <span class="badge text-bg-success">@t.Puan / @o.MaksPuan</span> }
-                                else { <span class="badge text-bg-warning">Bekliyor</span> }
+                                @switch (t.Durum)
+                                {
+                                    case TeslimDurumu.Notlandirildi:
+                                        <span class="badge text-bg-success">@t.Puan / @o.MaksPuan</span>
+                                        break;
+                                    case TeslimDurumu.IadeEdildi:
+                                        <span class="badge text-bg-light text-danger border">İade edildi</span>
+                                        break;
+                                    default:
+                                        <span class="badge text-bg-warning">Bekliyor</span>
+                                        break;
+                                }
                             </td>
                             <td class="text-end">
                                 <button type="button" class="btn btn-sm btn-outline-primary btn-notlandir"
-                                        data-id="@t.Id" data-ad="@s.AdSoyad" data-puan="@t.Puan" data-geribildirim="@t.GeriBildirim">
-                                    <i class="bi bi-pencil-square me-1"></i>Notlandır
+                                        data-id="@t.Id" data-ad="@s.AdSoyad" data-puan="@t.Puan" data-geribildirim="@t.GeriBildirim" data-durum="@t.Durum">
+                                    <i class="bi bi-pencil-square me-1"></i>Değerlendir
                                 </button>
                             </td>
                         }
@@ -86,12 +96,22 @@
             </div>
             <div class="modal-body">
                 <input type="hidden" id="notTeslimId" />
-                <div class="mb-3">
+                <fieldset class="mb-3">
+                    <legend class="form-label fs-6 mb-2">Karar</legend>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="notKarar" id="kararNot" value="not" checked />
+                        <label class="btn btn-outline-primary" for="kararNot"><i class="bi bi-check2-circle me-1"></i>Notlandır</label>
+                        <input type="radio" class="btn-check" name="notKarar" id="kararIade" value="iade" />
+                        <label class="btn btn-outline-danger" for="kararIade"><i class="bi bi-arrow-return-left me-1"></i>İade et</label>
+                    </div>
+                    <div class="form-text" id="iadeAciklama" hidden>Puan verilmez. Öğrenci geri bildirimi okuyup dosyasını yeniden yükler; süre dolmuş olsa bile yükleyebilir.</div>
+                </fieldset>
+                <div class="mb-3" id="puanAlani">
                     <label for="notPuan" class="form-label">Puan (0 - @o.MaksPuan)</label>
                     <input type="number" class="form-control" id="notPuan" min="0" max="@o.MaksPuan" required />
                 </div>
                 <div class="mb-1">
-                    <label for="notGeriBildirim" class="form-label">Geri bildirim</label>
+                    <label for="notGeriBildirim" class="form-label" id="geriBildirimEtiket">Geri bildirim</label>
                     <textarea class="form-control" id="notGeriBildirim" rows="4" maxlength="2000"></textarea>
                 </div>
                 <div class="text-danger small" id="notHata"></div>
@@ -111,12 +131,28 @@
         const modal = new bootstrap.Modal(modalEl);
         const notlandirUrl = '@Url.Action("Notlandir")';
 
+        const puanKutusu = document.getElementById('notPuan');
+        const iadeSecili = () => document.getElementById('kararIade').checked;
+
+        // Karar "İade et" ise puan alanı gizlenir, geri bildirim zorunlu olur
+        const kararUygula = () => {
+            const iade = iadeSecili();
+            document.getElementById('puanAlani').hidden = iade;
+            puanKutusu.required = !iade;
+            document.getElementById('iadeAciklama').hidden = !iade;
+            document.getElementById('notGeriBildirim').required = iade;
+            document.getElementById('geriBildirimEtiket').textContent = iade ? 'Neyi düzeltmeli? (zorunlu)' : 'Geri bildirim';
+        };
+        document.querySelectorAll('input[name="notKarar"]').forEach(r => r.addEventListener('change', kararUygula));
+
         document.querySelectorAll('.btn-notlandir').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.getElementById('notTeslimId').value = btn.dataset.id;
-                document.getElementById('notPuan').value = btn.dataset.puan || '';
+                puanKutusu.value = btn.dataset.puan || '';
                 document.getElementById('notGeriBildirim').value = btn.dataset.geribildirim || '';
-                document.getElementById('notModalBaslik').textContent = 'Notlandır: ' + btn.dataset.ad;
+                document.getElementById(btn.dataset.durum === 'IadeEdildi' ? 'kararIade' : 'kararNot').checked = true;
+                kararUygula();
+                document.getElementById('notModalBaslik').textContent = 'Değerlendir: ' + btn.dataset.ad;
                 document.getElementById('notHata').textContent = '';
                 modal.show();
             });
@@ -128,9 +164,11 @@
             const kaydetBtn = document.getElementById('notKaydet');
             kaydetBtn.disabled = true;
             try {
+                const iade = iadeSecili();
                 const sonuc = await postJson(notlandirUrl, {
                     teslimId: parseInt(id),
-                    puan: parseInt(document.getElementById('notPuan').value),
+                    iadeEt: iade,
+                    puan: iade ? null : parseInt(puanKutusu.value),
                     geriBildirim: document.getElementById('notGeriBildirim').value
                 });
                 if (!sonuc.basarili) {
@@ -139,15 +177,20 @@
                 }
                 // Sayfayı yenilemeden satırı güncelle
                 const hucre = document.getElementById('puan-' + id);
-                const ilkKez = hucre.querySelector('.text-bg-warning') !== null;
-                hucre.innerHTML = `<span class="badge text-bg-success">${sonuc.puan} / ${sonuc.maksPuan}</span>`;
+                hucre.innerHTML = sonuc.durum === 'IadeEdildi'
+                    ? '<span class="badge text-bg-light text-danger border">İade edildi</span>'
+                    : `<span class="badge text-bg-success">${sonuc.puan} / ${sonuc.maksPuan}</span>`;
                 const btn = document.querySelector(`.btn-notlandir[data-id="${id}"]`);
-                btn.dataset.puan = sonuc.puan;
-                btn.dataset.geribildirim = sonuc.geriBildirim ?? '';
-                if (ilkKez) {
+                // "Notlanan" sayacı: önceki ve yeni duruma göre artar ya da azalır
+                const oncekiNotlu = btn.dataset.durum === 'Notlandirildi';
+                const yeniNotlu = sonuc.durum === 'Notlandirildi';
+                if (oncekiNotlu !== yeniNotlu) {
                     const sayac = document.getElementById('notlananSayi');
-                    sayac.textContent = parseInt(sayac.textContent) + 1;
+                    sayac.textContent = parseInt(sayac.textContent) + (yeniNotlu ? 1 : -1);
                 }
+                btn.dataset.durum = sonuc.durum;
+                btn.dataset.puan = sonuc.puan ?? '';
+                btn.dataset.geribildirim = sonuc.geriBildirim ?? '';
                 modal.hide();
                 bildirim(sonuc.mesaj);
             } catch (err) {

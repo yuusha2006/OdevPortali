@@ -75,13 +75,36 @@ public class OgrenciController : Controller
 
         liste = filtre switch
         {
-            "bekleyen" => liste.Where(x => x.Durum == OgrenciOdevDurumu.TeslimEdilmedi).ToList(),
+            "bekleyen" => liste.Where(x => x.Durum is OgrenciOdevDurumu.TeslimEdilmedi or OgrenciOdevDurumu.IadeEdildi).ToList(),
             "teslim" => liste.Where(x => x.Durum is OgrenciOdevDurumu.TeslimEdildi or OgrenciOdevDurumu.Notlandirildi).ToList(),
             "kacan" => liste.Where(x => x.Durum == OgrenciOdevDurumu.SuresiDoldu).ToList(),
             _ => liste
         };
 
         return View(new OgrenciOdevlerViewModel { Odevler = liste, Filtre = filtre });
+    }
+
+    // ---------- Notlarım ----------
+
+    /// <summary>Öğrencinin tüm derslerdeki ödevleri, puanları ve ders/genel ortalamaları.</summary>
+    public async Task<IActionResult> Notlarim()
+    {
+        var odevler = await _uow.Odevler.GetOgrenciOdevleriAsync(OgrenciId);
+        var model = new NotlarimViewModel
+        {
+            Dersler = odevler
+                .GroupBy(o => o.DersId)
+                .OrderBy(g => g.First().Ders.Kod)
+                .Select(g => new DersNotlariItem
+                {
+                    Ders = g.First().Ders,
+                    Odevler = g.OrderBy(o => o.TeslimTarihi)
+                               .Select(o => new OgrenciOdevItem { Odev = o, Teslim = o.Teslimler.FirstOrDefault() })
+                               .ToList()
+                })
+                .ToList()
+        };
+        return View(model);
     }
 
     public async Task<IActionResult> Odev(int id)
@@ -123,6 +146,8 @@ public class OgrenciController : Controller
         if (orijinalAd.Length > 260) orijinalAd = orijinalAd[^260..];
 
         var teslim = item.Teslim is null ? null : await _uow.Teslimler.GetByIdAsync(item.Teslim.Id);
+        // İadeden sonra yüklenen dosya "geç" sayılmaz: gecikme bilgisi ilk teslimdeki gibi kalır
+        var iadeSonrasi = teslim?.Durum == TeslimDurumu.IadeEdildi;
         if (teslim is null)
         {
             teslim = new Teslim { OdevId = odev.Id, OgrenciId = OgrenciId };
@@ -137,7 +162,8 @@ public class OgrenciController : Controller
         teslim.OrijinalDosyaAdi = orijinalAd;
         teslim.OgrenciNotu = string.IsNullOrWhiteSpace(model.OgrenciNotu) ? null : model.OgrenciNotu.Trim();
         teslim.TeslimTarihi = simdi;
-        teslim.GecTeslimMi = simdi > odev.TeslimTarihi;
+        if (!iadeSonrasi)
+            teslim.GecTeslimMi = simdi > odev.TeslimTarihi;
         teslim.Durum = TeslimDurumu.Bekliyor;
         await _uow.SaveAsync();
 

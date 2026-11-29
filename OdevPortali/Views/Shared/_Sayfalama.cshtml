@@ -1,0 +1,45 @@
+@model ISayfaBilgisi
+@using Microsoft.AspNetCore.Routing
+@*
+    Ortak sayfalama çubuğu. Linkler, geçerli controller'ın Index action'ına mevcut filtreleri (query string)
+    koruyarak gider; JavaScript olmadan da çalışır. AJAX kullanan sayfalar data-sayfa değerini okur.
+*@
+@{
+    string Link(int sayfa)
+    {
+        var degerler = new RouteValueDictionary();
+        foreach (var (anahtar, deger) in Context.Request.Query)
+            if (!string.Equals(anahtar, "sayfa", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(deger))
+                degerler[anahtar] = deger.ToString();
+        degerler["sayfa"] = sayfa;
+        return Url.Action("Index", degerler)!;
+    }
+
+    // En fazla 5 sayfa numarası göster, geçerli sayfayı ortada tut
+    var bas = Math.Max(1, Math.Min(Model.Sayfa - 2, Model.ToplamSayfa - 4));
+    var son = Math.Min(Model.ToplamSayfa, bas + 4);
+    var ilkKayit = Model.ToplamKayit == 0 ? 0 : (Model.Sayfa - 1) * Model.SayfaBoyutu + 1;
+    var sonKayit = Math.Min(Model.Sayfa * Model.SayfaBoyutu, Model.ToplamKayit);
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-top">
+    <span class="small text-secondary">@(Model.ToplamKayit == 0 ? "Kayıt yok" : $"{Model.ToplamKayit} kayıttan {ilkKayit}-{sonKayit} arası")</span>
+    @if (Model.ToplamSayfa > 1)
+    {
+        <nav aria-label="Sayfalar">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.OncekiVar ? "" : "disabled")">
+                    <a class="page-link" href="@Link(Model.Sayfa - 1)" data-sayfa="@(Model.Sayfa - 1)" aria-label="Önceki sayfa">&lsaquo;</a>
+                </li>
+                @for (var i = bas; i <= son; i++)
+                {
+                    <li class="page-item @(i == Model.Sayfa ? "active" : "")">
+                        <a class="page-link" href="@Link(i)" data-sayfa="@i" @(i == Model.Sayfa ? "aria-current=page" : "")>@i</a>
+                    </li>
+                }
+                <li class="page-item @(Model.SonrakiVar ? "" : "disabled")">
+                    <a class="page-link" href="@Link(Model.Sayfa + 1)" data-sayfa="@(Model.Sayfa + 1)" aria-label="Sonraki sayfa">&rsaquo;</a>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 using OdevPortali.Models.ViewModels;
 using OdevPortali.Repositories.Abstract;
@@ -21,18 +22,20 @@ public class KullaniciController : AdminBaseController
         _hasher = hasher;
     }
 
-    public async Task<IActionResult> Index(string? q, Rol? rol)
+    private const int SayfaBoyutu = 10;
+
+    public async Task<IActionResult> Index(string? q, Rol? rol, int sayfa = 1)
     {
         ViewData["Title"] = "Kullanıcılar";
         ViewBag.Q = q;
         ViewBag.Rol = rol;
-        return View(await Ara(q, rol));
+        return View(await Ara(q, rol, sayfa));
     }
 
-    /// <summary>AJAX: canlı arama, yalnızca tablo gövdesini (partial) döner.</summary>
+    /// <summary>AJAX: canlı arama ve sayfa geçişi; yalnızca tablo + sayfalama partial'ını döner.</summary>
     [HttpGet]
-    public async Task<IActionResult> Liste(string? q, Rol? rol) =>
-        PartialView("_KullaniciSatirlari", await Ara(q, rol));
+    public async Task<IActionResult> Liste(string? q, Rol? rol, int sayfa = 1) =>
+        PartialView("_KullaniciListesi", await Ara(q, rol, sayfa));
 
     /// <summary>AJAX: aktif/pasif durumunu değiştirir.</summary>
     [HttpPost, ValidateAntiForgeryToken]
@@ -112,16 +115,17 @@ public class KullaniciController : AdminBaseController
 
     // ---------- Yardımcılar ----------
 
-    private async Task<List<Kullanici>> Ara(string? q, Rol? rol)
+    /// <summary>Filtreyi uygular ve generic repository'nin SayfalaAsync metoduyla tek sayfa getirir.</summary>
+    private Task<SayfaliListe<Kullanici>> Ara(string? q, Rol? rol, int sayfa)
     {
-        var sorgu = _uow.Kullanicilar.Query();
-        if (rol.HasValue) sorgu = sorgu.Where(k => k.Rol == rol);
-        if (!string.IsNullOrWhiteSpace(q))
+        q = q?.Trim();
+        return _uow.Kullanicilar.SayfalaAsync(sayfa, SayfaBoyutu, sorgu =>
         {
-            q = q.Trim();
-            sorgu = sorgu.Where(k => k.AdSoyad.Contains(q) || k.Email.Contains(q) || (k.OgrenciNo != null && k.OgrenciNo.Contains(q)));
-        }
-        return await sorgu.OrderBy(k => k.Rol).ThenBy(k => k.AdSoyad).Take(200).ToListAsync();
+            if (rol.HasValue) sorgu = sorgu.Where(k => k.Rol == rol);
+            if (!string.IsNullOrEmpty(q))
+                sorgu = sorgu.Where(k => k.AdSoyad.Contains(q) || k.Email.Contains(q) || (k.OgrenciNo != null && k.OgrenciNo.Contains(q)));
+            return sorgu.OrderBy(k => k.Rol).ThenBy(k => k.AdSoyad).ThenBy(k => k.Id);
+        });
     }
 
     private async Task Dogrula(KullaniciFormViewModel model)

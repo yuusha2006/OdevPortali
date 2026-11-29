@@ -73,6 +73,20 @@
                             </blockquote>
                         }
                     }
+                    else if (t.Durum == TeslimDurumu.IadeEdildi)
+                    {
+                        <div class="alert alert-danger py-2 mb-3">
+                            <i class="bi bi-arrow-return-left me-1"></i><strong>Teslimin iade edildi.</strong>
+                            Aşağıdaki geri bildirime göre düzeltip dosyanı yeniden yükle.
+                        </div>
+                        @if (!string.IsNullOrEmpty(t.GeriBildirim))
+                        {
+                            <blockquote class="border-start border-3 ps-3 mb-4" style="border-color: var(--bs-danger) !important">
+                                <p class="mb-1" style="white-space: pre-line">@t.GeriBildirim</p>
+                                <footer class="small text-secondary">@o.Ders.Ogretmen.AdSoyad, @t.NotlandirmaTarihi?.ToString("dd MMMM yyyy")</footer>
+                            </blockquote>
+                        }
+                    }
                     <h2 class="h6 mb-2">Teslim ettiğin dosya</h2>
                     <a asp-action="TeslimIndir" asp-route-id="@t.Id" class="d-flex align-items-center gap-2 text-decoration-none">
                         <i class="bi bi-file-earmark-zip fs-4"></i>
@@ -96,11 +110,14 @@
         {
             <section class="card">
                 <div class="card-body p-4">
-                    <h2 class="h5 mb-1">@(t is null ? "Ödevi teslim et" : "Dosyanı değiştir")</h2>
+                    @{ var iade = t?.Durum == TeslimDurumu.IadeEdildi; }
+                    <h2 class="h5 mb-1">@(t is null ? "Ödevi teslim et" : iade ? "Düzeltilmiş dosyayı yükle" : "Dosyanı değiştir")</h2>
                     <p class="small text-secondary mb-3">
-                        @(t is null ? "Teslim tarihine kadar dosyanı değiştirebilirsin." : "Yeni dosya eskisinin yerine geçer. Not verildikten sonra değişiklik yapılamaz.")
+                        @(t is null ? "Teslim tarihine kadar dosyanı değiştirebilirsin."
+                          : iade ? "Yeni dosya eskisinin yerine geçer ve öğretmenin tekrar değerlendirir. İade nedeniyle geç teslim sayılmazsın."
+                          : "Yeni dosya eskisinin yerine geçer. Not verildikten sonra değişiklik yapılamaz.")
                     </p>
-                    @if (o.SuresiDolduMu)
+                    @if (o.SuresiDolduMu && !iade)
                     {
                         <div class="alert alert-warning small py-2">Teslim süresi geçti. Yüklediğin dosya geç teslim olarak işaretlenecek.</div>
                     }

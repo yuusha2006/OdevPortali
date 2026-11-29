@@ -23,10 +23,13 @@ public class OdevController : AdminBaseController
         _dosya = dosya;
     }
 
-    public async Task<IActionResult> Index(int? dersId)
+    public async Task<IActionResult> Index(int? dersId, int sayfa = 1)
     {
-        var odevler = await _uow.Odevler.GetAllWithDersAsync(OgretmenFiltresi);
-        if (dersId.HasValue) odevler = odevler.Where(o => o.DersId == dersId).ToList();
+        var ogretmenId = OgretmenFiltresi;
+        var odevler = await _uow.Odevler.SayfalaAsync(sayfa, 10, q => q
+            .Where(o => (ogretmenId == null || o.Ders.OgretmenId == ogretmenId) && (dersId == null || o.DersId == dersId))
+            .Include(o => o.Ders).Include(o => o.Teslimler)
+            .OrderByDescending(o => o.TeslimTarihi).ThenBy(o => o.Id));
 
         ViewBag.Dersler = await DersSecenekleri(dersId);
         ViewBag.SeciliDers = dersId;

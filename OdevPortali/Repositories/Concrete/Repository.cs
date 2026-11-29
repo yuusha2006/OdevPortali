@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using OdevPortali.Data;
+using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 using OdevPortali.Repositories.Abstract;
 
@@ -31,6 +32,12 @@ public class Repository<T> : IRepository<T> where T : BaseEntity
         filtre is null ? await _dbSet.CountAsync() : await _dbSet.CountAsync(filtre);
 
     public IQueryable<T> Query() => _dbSet.AsQueryable();
+
+    public Task<SayfaliListe<T>> SayfalaAsync(int sayfa, int sayfaBoyutu, Func<IQueryable<T>, IQueryable<T>>? sorgu = null)
+    {
+        var q = sorgu is null ? _dbSet.OrderBy(x => x.Id) : sorgu(_dbSet);
+        return q.SayfalaAsync(sayfa, sayfaBoyutu);
+    }
 
     public async Task AddAsync(T entity) => await _dbSet.AddAsync(entity);
 

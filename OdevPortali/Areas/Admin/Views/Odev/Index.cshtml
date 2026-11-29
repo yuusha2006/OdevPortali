@@ -1,4 +1,4 @@
-@model List<Odev>
+@model SayfaliListe<Odev>
 @{
     var dersler = (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Dersler;
 }
@@ -56,4 +56,5 @@
             </tbody>
         </table>
     </div>
+    <partial name="_Sayfalama" model="Model" />
 </div>
