@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using OdevPortali.Extensions;
 using OdevPortali.Models.Entities;
 using OdevPortali.Models.ViewModels;
 using OdevPortali.Repositories.Abstract;
@@ -47,24 +48,11 @@ public class AccountController : Controller
             return View(model);
         }
 
-        var claims = new List<Claim>
+        var principal = await GirisYapAsync(kullanici, new AuthenticationProperties
         {
-            new(ClaimTypes.NameIdentifier, kullanici.Id.ToString()),
-            new(ClaimTypes.Name, kullanici.AdSoyad),
-            new(ClaimTypes.Email, kullanici.Email),
-            new(ClaimTypes.Role, kullanici.Rol.ToString())
-        };
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        var principal = new ClaimsPrincipal(identity);
-
-        await HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            principal,
-            new AuthenticationProperties
-            {
-                IsPersistent = model.BeniHatirla,   // "Beni hatırla" => kalıcı cookie
-                ExpiresUtc = model.BeniHatirla ? DateTimeOffset.UtcNow.AddDays(7) : null
-            });
+            IsPersistent = model.BeniHatirla,   // "Beni hatırla" => kalıcı cookie
+            ExpiresUtc = model.BeniHatirla ? DateTimeOffset.UtcNow.AddDays(7) : null
+        });
 
         if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
             return Redirect(model.ReturnUrl);
@@ -118,6 +106,84 @@ public class AccountController : Controller
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction("Index", "Home");
+    }
+
+    // ---------- Profil ----------
+
+    [Authorize, HttpGet]
+    public async Task<IActionResult> Profil()
+    {
+        var k = await _uow.Kullanicilar.GetByIdAsync(User.GetUserId());
+        if (k is null) return NotFound();
+        return View(ProfilSayfasi(k, new ProfilBilgiViewModel { AdSoyad = k.AdSoyad }));
+    }
+
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ProfilGuncelle([Bind(Prefix = "Bilgi")] ProfilBilgiViewModel model)
+    {
+        var k = await _uow.Kullanicilar.GetByIdAsync(User.GetUserId());
+        if (k is null) return NotFound();
+        if (!ModelState.IsValid) return View(nameof(Profil), ProfilSayfasi(k, model));
+
+        k.AdSoyad = model.AdSoyad.Trim();
+        _uow.Kullanicilar.Update(k);
+        await _uow.SaveAsync();
+
+        // Üst menüdeki ad, cookie'deki claim'den okunur; cookie yenilenir
+        var mevcut = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        await GirisYapAsync(k, mevcut.Properties ?? new AuthenticationProperties());
+
+        TempData["Basari"] = "Bilgileriniz güncellendi.";
+        return RedirectToAction(nameof(Profil));
+    }
+
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SifreDegistir([Bind(Prefix = "Sifre")] SifreDegistirViewModel model)
+    {
+        var k = await _uow.Kullanicilar.GetByIdAsync(User.GetUserId());
+        if (k is null) return NotFound();
+
+        if (ModelState.IsValid &&
+            _hasher.VerifyHashedPassword(k, k.SifreHash, model.MevcutSifre) == PasswordVerificationResult.Failed)
+        {
+            ModelState.AddModelError("Sifre.MevcutSifre", "Mevcut şifre hatalı.");
+        }
+        if (!ModelState.IsValid)
+        {
+            var sayfa = ProfilSayfasi(k, new ProfilBilgiViewModel { AdSoyad = k.AdSoyad });
+            return View(nameof(Profil), sayfa);
+        }
+
+        k.SifreHash = _hasher.HashPassword(k, model.YeniSifre);
+        _uow.Kullanicilar.Update(k);
+        await _uow.SaveAsync();
+
+        TempData["Basari"] = "Şifreniz değiştirildi. Bir sonraki girişte yeni şifrenizi kullanın.";
+        return RedirectToAction(nameof(Profil));
+    }
+
+    private static ProfilSayfaViewModel ProfilSayfasi(Kullanici k, ProfilBilgiViewModel bilgi) => new()
+    {
+        Bilgi = bilgi,
+        Email = k.Email,
+        RolAdi = k.Rol switch { Rol.Admin => "Yönetici", Rol.Ogretmen => "Öğretmen", _ => "Öğrenci" },
+        OgrenciNo = k.OgrenciNo,
+        KayitTarihi = k.OlusturmaTarihi
+    };
+
+    /// <summary>Kullanıcının claim'leriyle kimlik doğrulama cookie'sini oluşturur.</summary>
+    private async Task<ClaimsPrincipal> GirisYapAsync(Kullanici kullanici, AuthenticationProperties props)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, kullanici.Id.ToString()),
+            new(ClaimTypes.Name, kullanici.AdSoyad),
+            new(ClaimTypes.Email, kullanici.Email),
+            new(ClaimTypes.Role, kullanici.Rol.ToString())
+        };
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, props);
+        return principal;
     }
 
     public IActionResult AccessDenied() => View();

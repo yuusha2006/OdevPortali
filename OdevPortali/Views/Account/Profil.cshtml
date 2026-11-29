@@ -1,0 +1,80 @@
+@model ProfilSayfaViewModel
+@{
+    ViewData["Title"] = "Profilim";
+    var panelKullanicisi = User.IsInRole("Admin") || User.IsInRole("Ogretmen");
+}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Profilim</h1>
+        <p class="text-secondary mb-0">Hesap bilgilerini görüntüle, adını ve şifreni güncelle.</p>
+    </div>
+    @if (panelKullanicisi)
+    {
+        <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Yönetim paneline dön
+        </a>
+    }
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <section class="card h-100" aria-labelledby="hesapBaslik">
+            <div class="card-body p-4">
+                <h2 id="hesapBaslik" class="h5 mb-3">Hesap bilgileri</h2>
+                <dl class="row small mb-4">
+                    <dt class="col-5 text-secondary fw-normal">E-posta</dt>
+                    <dd class="col-7 mb-2 text-break">@Model.Email</dd>
+                    <dt class="col-5 text-secondary fw-normal">Rol</dt>
+                    <dd class="col-7 mb-2">@Model.RolAdi</dd>
+                    @if (!string.IsNullOrEmpty(Model.OgrenciNo))
+                    {
+                        <dt class="col-5 text-secondary fw-normal">Öğrenci no</dt>
+                        <dd class="col-7 mb-2">@Model.OgrenciNo</dd>
+                    }
+                    <dt class="col-5 text-secondary fw-normal">Kayıt tarihi</dt>
+                    <dd class="col-7 mb-0">@Model.KayitTarihi.ToString("d MMMM yyyy")</dd>
+                </dl>
+
+                <form asp-action="ProfilGuncelle" method="post">
+                    <label asp-for="Bilgi.AdSoyad" class="form-label"></label>
+                    <input asp-for="Bilgi.AdSoyad" class="form-control" autocomplete="name" />
+                    <span asp-validation-for="Bilgi.AdSoyad" class="text-danger small"></span>
+                    <button type="submit" class="btn btn-primary mt-3">Adı kaydet</button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-7">
+        <section class="card h-100" aria-labelledby="sifreBaslik">
+            <div class="card-body p-4">
+                <h2 id="sifreBaslik" class="h5 mb-1">Şifre değiştir</h2>
+                <p class="small text-secondary mb-3">Yeni şifre en az 6 karakter olmalı.</p>
+                <form asp-action="SifreDegistir" method="post">
+                    <div class="mb-3">
+                        <label asp-for="Sifre.MevcutSifre" class="form-label"></label>
+                        <input asp-for="Sifre.MevcutSifre" class="form-control" autocomplete="current-password" value="" />
+                        <span asp-validation-for="Sifre.MevcutSifre" class="text-danger small"></span>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Sifre.YeniSifre" class="form-label"></label>
+                            <input asp-for="Sifre.YeniSifre" class="form-control" autocomplete="new-password" value="" />
+                            <span asp-validation-for="Sifre.YeniSifre" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Sifre.YeniSifreTekrar" class="form-label"></label>
+                            <input asp-for="Sifre.YeniSifreTekrar" class="form-control" autocomplete="new-password" value="" />
+                            <span asp-validation-for="Sifre.YeniSifreTekrar" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary mt-3">Şifreyi değiştir</button>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

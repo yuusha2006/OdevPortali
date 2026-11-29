@@ -26,6 +26,8 @@ Projede üç rol var. Admin ve Öğretmen **yönetim panelini**, Öğrenci **gen
 | **Öğretmen** | Yalnızca kendi derslerini yönetir. Ödev yayınlar (açıklama, ek dosya, teslim tarihi, kabul edilen dosya türleri, boyut sınırı, geç teslim izni). Teslimleri indirir, teslim etmeyen öğrencileri görür, puan ve geri bildirim verir. Ders duyurusu yayınlar. |
 | **Öğrenci** | Kayıt olur, öğretmenin verdiği ders koduyla derse katılır. Ödevlerini filtreler (bekleyen, teslim edilen, kaçırılan) ve kalan süreyi görür. Dosyasını sürükle-bırak ile yükler, not verilene kadar değiştirebilir. Notunu ve geri bildirimi okur. |
 
+Bütün roller **Profilim** sayfasından adlarını güncelleyebilir ve mevcut şifrelerini doğrulayarak şifrelerini değiştirebilir. Yönetim panelinin genel bakış sayfasında ders başına teslim durumu ve teslimlerin dağılımı grafiklerle (Chart.js) gösterilir.
+
 Piyasadaki örneklerden (Google Classroom, Moodle, Canvas) alınan özellikler:
 
 - Ders koduyla derse katılma (Classroom'daki sınıf kodu gibi)
@@ -41,6 +43,7 @@ Piyasadaki örneklerden (Google Classroom, Moodle, Canvas) alınan özellikler:
 |---|---|
 | Admin → Teslimler | Notlandırma penceresi. Puan ve geri bildirim sayfa yenilenmeden kaydedilir, tablo yerinde güncellenir. |
 | Admin → Kullanıcılar | Yazdıkça filtrelenen canlı arama (partial view döner) |
+| Admin → Genel bakış | Grafik verisi sayfa açıldıktan sonra JSON olarak çekilir (`Dashboard/Istatistik`) |
 | Admin → Kullanıcılar | Hesabı aktif/pasif yapan anahtar |
 | Öğrenci → Ödev detayı | İlerleme çubuklu dosya yükleme (`XMLHttpRequest` + `FormData`) |
 
@@ -134,6 +137,12 @@ Veritabanı boşsa uygulama aşağıdaki hesapları oluşturur. Bilgiler `appset
 | Öğrenci | `ogrenci@odevportali.test` | `Demo123!` |
 
 Bunlara ek olarak `BSM301 - İnternet Programcılığı` dersi, bu derse kayıtlı demo öğrenci, örnek bir ödev ve bir duyuru oluşturulur.
+
+Tanıtım için ayrıca zengin örnek veri eklenir (`Data/DemoVeriSeeder.cs`, yalnızca bir kez çalışır):
+
+- İkinci öğretmen `ayse.kaya@odevportali.test` ve 10 öğrenci (ör. `elif.yilmaz@odevportali.test`, `kaan.aslan@odevportali.test`). Şifreleri yukarıdakiyle aynıdır.
+- İki ders daha: `BSM302 - Veritabanı Yönetim Sistemleri` ve `BSM205 - Nesneye Dayalı Programlama`
+- Süresi dolmuş ve açık ödevler; zamanında, geç, notlandırılmış ve iade edilmiş teslimler. Her teslimin indirilebilir örnek bir PDF dosyası vardır.
 
 ## Proje yapısı
 
@@ -244,9 +253,9 @@ erDiagram
 | Veritabanı bağlantısı ve migration | `appsettings.json`, `Data/Migrations`, `DbSeeder` |
 | Repository yapısının oluşturulması | `Repositories/Abstract`, `Repositories/Concrete`, `Program.cs` içindeki DI kayıtları |
 | Yönetici (Admin) panelin tasarımı | `Areas/Admin/Views/Shared/_AdminLayout.cshtml` |
-| Cookie bazlı oturum açma ve yetkilendirme | `Program.cs` (cookie ve politikalar), `AccountController` |
+| Cookie bazlı oturum açma ve yetkilendirme | `Program.cs` (cookie ve politikalar), `AccountController` (giriş, kayıt, profil ve şifre değiştirme) |
 | Yönetici sayfalarının kodlanması | `Areas/Admin/Controllers` altındaki 6 controller |
-| En az bir bölümde AJAX | Notlandırma, canlı arama, aktif/pasif yapma, dosya yükleme |
+| En az bir bölümde AJAX | Notlandırma, canlı arama, aktif/pasif yapma, dosya yükleme, genel bakış grafikleri |
 | Kodların GitHub'a yüklenmesi | Bu depo |
 
 ## Ekran görüntüleri

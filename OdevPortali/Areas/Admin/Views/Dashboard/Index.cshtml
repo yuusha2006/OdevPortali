@@ -17,6 +17,37 @@
     <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger @(Model.GecTeslim > 0 ? "text-danger" : "")">@Model.GecTeslim</div><div class="stat-ad">Geç teslim</div></div></div>
 </div>
 
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <section class="card h-100" aria-labelledby="grafikDersBaslik">
+            <div class="card-header py-3">
+                <h2 id="grafikDersBaslik" class="h6 mb-0">Ders başına teslim durumu</h2>
+                <p class="small text-secondary mb-0">Kayıtlı her öğrencinin her ödevi teslim etmesi beklenir.</p>
+            </div>
+            <div class="card-body">
+                <div class="grafik-kap" style="height: 260px">
+                    <canvas id="grafikDers" role="img" aria-label="Ders başına teslim edilen ve eksik ödev sayıları"></canvas>
+                </div>
+                <p class="grafik-durum small text-secondary mb-0" data-grafik="grafikDers">Yükleniyor…</p>
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="card h-100" aria-labelledby="grafikDurumBaslik">
+            <div class="card-header py-3">
+                <h2 id="grafikDurumBaslik" class="h6 mb-0">Teslimlerin durumu</h2>
+                <p class="small text-secondary mb-0">Notlandırılan, bekleyen ve iade edilen teslimler.</p>
+            </div>
+            <div class="card-body">
+                <div class="grafik-kap" style="height: 260px">
+                    <canvas id="grafikDurum" role="img" aria-label="Teslimlerin duruma göre dağılımı"></canvas>
+                </div>
+                <p class="grafik-durum small text-secondary mb-0" data-grafik="grafikDurum">Yükleniyor…</p>
+            </div>
+        </section>
+    </div>
+</div>
+
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center py-3">
         <h2 class="h6 mb-0">Son teslimler</h2>
@@ -46,3 +77,89 @@
         </table>
     </div>
 </div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script>
+    (async () => {
+        const durumYazisi = id => document.querySelector(`.grafik-durum[data-grafik="${id}"]`);
+        const css = getComputedStyle(document.documentElement);
+        const renk = ad => css.getPropertyValue(ad).trim();
+
+        let veri;
+        try {
+            // AJAX: grafik verisi sayfa açıldıktan sonra JSON olarak çekilir
+            const res = await fetch('@Url.Action("Istatistik")', { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error();
+            veri = await res.json();
+        } catch {
+            document.querySelectorAll('.grafik-durum').forEach(p => p.textContent = 'Grafik verisi alınamadı. Sayfayı yenileyin.');
+            return;
+        }
+        if (typeof Chart === 'undefined') {
+            document.querySelectorAll('.grafik-durum').forEach(p => p.textContent = 'Grafik kütüphanesi yüklenemedi (internet bağlantısını kontrol edin).');
+            return;
+        }
+
+        Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+        Chart.defaults.color = renk('--murekkep-soluk');
+
+        // Ders başına: teslim edilen / eksik (yatay yığılmış çubuk)
+        const ders = veri.dersler;
+        const dersYazi = durumYazisi('grafikDers');
+        if (!ders.length) {
+            dersYazi.textContent = 'Henüz ders yok.';
+        } else {
+            dersYazi.textContent = ders.map(d => `${d.kod}: ${d.teslim} teslim, ${d.eksik} eksik`).join(' · ');
+            dersYazi.classList.add('visually-hidden'); // ekran okuyucular için özet
+            new Chart(document.getElementById('grafikDers'), {
+                type: 'bar',
+                data: {
+                    labels: ders.map(d => `${d.kod}  ${d.ad}`),
+                    datasets: [
+                        { label: 'Teslim edildi', data: ders.map(d => d.teslim), backgroundColor: renk('--kalem'), borderRadius: 4 },
+                        { label: 'Eksik', data: ders.map(d => d.eksik), backgroundColor: renk('--kagit-koyu'), borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: renk('--kagit-koyu') } },
+                        y: { stacked: true, grid: { display: false } }
+                    },
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 12 } } }
+                }
+            });
+        }
+
+        // Teslim durumları (halka grafik)
+        const d = veri.durumlar;
+        const toplam = d.bekliyor + d.notlandirildi + d.iadeEdildi;
+        const durumYazi = durumYazisi('grafikDurum');
+        if (!toplam) {
+            durumYazi.textContent = 'Henüz teslim yok.';
+        } else {
+            durumYazi.textContent = `${d.notlandirildi} notlandırıldı · ${d.bekliyor} bekliyor · ${d.iadeEdildi} iade edildi`;
+            durumYazi.classList.add('visually-hidden');
+            new Chart(document.getElementById('grafikDurum'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Notlandırıldı', 'Bekliyor', 'İade edildi'],
+                    datasets: [{
+                        data: [d.notlandirildi, d.bekliyor, d.iadeEdildi],
+                        backgroundColor: [renk('--yesil'), renk('--amber'), renk('--kirmizi')],
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 12 } } }
+                }
+            });
+        }
+    })();
+</script>
+}

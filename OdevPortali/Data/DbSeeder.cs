@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using OdevPortali.Models.Entities;
+using OdevPortali.Services;
 
 namespace OdevPortali.Data;
 
 /// <summary>
 /// Uygulama ilk açıldığında bekleyen migration'ları uygular ve
-/// veritabanı boşsa örnek (demo) verileri ekler.
+/// veritabanı boşsa temel verileri, ardından tanıtım verilerini ekler.
 /// Demo hesap bilgileri appsettings.Development.json içindeki "Seed" bölümündedir.
 /// </summary>
 public static class DbSeeder
@@ -20,8 +21,16 @@ public static class DbSeeder
 
         await db.Database.MigrateAsync();
 
-        if (await db.Kullanicilar.AnyAsync()) return;
+        if (!await db.Kullanicilar.AnyAsync())
+            await TemelVeriAsync(db, config, hasher);
 
+        // Tanıtım için zengin örnek veri (yalnızca bir kez eklenir)
+        var dosya = scope.ServiceProvider.GetRequiredService<IDosyaService>();
+        await DemoVeriSeeder.SeedAsync(db, config, hasher, dosya);
+    }
+
+    private static async Task TemelVeriAsync(AppDbContext db, IConfiguration config, IPasswordHasher<Kullanici> hasher)
+    {
         var seed = config.GetSection("Seed");
         var sifre = seed["DemoSifre"] ?? "Demo123!";
 
