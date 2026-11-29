@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OdevPortali.Models.Entities;
 using OdevPortali.Models.ViewModels;
 using OdevPortali.Repositories.Abstract;
@@ -42,5 +43,54 @@ public class DashboardController : AdminBaseController
         };
 
         return View(model);
+    }
+
+    /// <summary>
+    /// AJAX: genel bakış grafiklerinin verisini JSON olarak döner.
+    /// Öğretmen yalnızca kendi derslerinin verisini görür.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Istatistik()
+    {
+        var ogrId = OgretmenFiltresi;
+
+        var dersler = await _uow.Dersler.Query()
+            .Where(d => ogrId == null || d.OgretmenId == ogrId)
+            .OrderBy(d => d.Kod)
+            .Select(d => new
+            {
+                d.Kod,
+                d.Ad,
+                OgrenciSayisi = d.Kayitlar.Count,
+                OdevSayisi = d.Odevler.Count,
+                TeslimSayisi = d.Odevler.SelectMany(o => o.Teslimler).Count()
+            })
+            .ToListAsync();
+
+        var durumlar = await _uow.Teslimler.Query()
+            .Where(t => ogrId == null || t.Odev.Ders.OgretmenId == ogrId)
+            .GroupBy(t => t.Durum)
+            .Select(g => new { Durum = g.Key, Adet = g.Count() })
+            .ToListAsync();
+
+        int Adet(TeslimDurumu d) => durumlar.FirstOrDefault(x => x.Durum == d)?.Adet ?? 0;
+
+        return Json(new
+        {
+            dersler = dersler.Select(d => new
+            {
+                kod = d.Kod,
+                ad = d.Ad,
+                teslim = d.TeslimSayisi,
+                // Kayıtlı her öğrencinin her ödevi teslim etmesi beklenir
+                eksik = Math.Max(0, d.OgrenciSayisi * d.OdevSayisi - d.TeslimSayisi)
+            }),
+            durumlar = new
+            {
+                bekliyor = Adet(TeslimDurumu.Bekliyor),
+                notlandirildi = Adet(TeslimDurumu.Notlandirildi),
+                iadeEdildi = Adet(TeslimDurumu.IadeEdildi)
+            }
+        });
     }
 }
