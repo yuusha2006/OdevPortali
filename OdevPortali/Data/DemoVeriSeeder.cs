@@ -88,10 +88,10 @@ public static class DemoVeriSeeder
             DersId = d.Id,
             Baslik = baslik,
             Aciklama = aciklama,
-            YayinTarihi = simdi.AddDays(gunFarki - 14),
+            YayinTarihi = simdi.Date.AddDays(gunFarki - 14).AddHours(10),
             TeslimTarihi = simdi.Date.AddDays(gunFarki).AddHours(23).AddMinutes(59),
             GecTeslimeIzin = gecIzin,
-            OlusturmaTarihi = simdi.AddDays(gunFarki - 14)
+            OlusturmaTarihi = simdi.Date.AddDays(gunFarki - 14).AddHours(10)
         };
 
         var odevler = new List<Odev>
@@ -124,9 +124,13 @@ public static class DemoVeriSeeder
                 if (rnd.NextDouble() > oran) continue;
 
                 var gec = suresiDolmus && odev.GecTeslimeIzin && rnd.NextDouble() < 0.25;
+                // Zamanında: yayından sonra, teslim tarihinden (açık ödevde bugünden) önceki son 6 gün içinde.
+                // Geç: teslim tarihinden sonraki 2 gün içinde. Saatler 09:00-23:30 arası, yarım saatlik.
                 var teslimTarihi = gec
-                    ? odev.TeslimTarihi.AddHours(rnd.Next(2, 40))
-                    : Min(odev.TeslimTarihi.AddHours(-rnd.Next(1, 120)), simdi.AddMinutes(-rnd.Next(10, 600)));
+                    ? RastgeleZaman(rnd, odev.TeslimTarihi, odev.TeslimTarihi.AddDays(2))
+                    : RastgeleZaman(rnd,
+                        Max(odev.YayinTarihi, Min(odev.TeslimTarihi, simdi).AddDays(-6)),
+                        Min(odev.TeslimTarihi, simdi.AddHours(-1)));
 
                 var t = new Teslim
                 {
@@ -148,7 +152,8 @@ public static class DemoVeriSeeder
                     t.Puan = puan;
                     t.Durum = iade ? TeslimDurumu.IadeEdildi : TeslimDurumu.Notlandirildi;
                     t.GeriBildirim = puan >= 70 ? olumluGeri[rnd.Next(olumluGeri.Length)] : zayifGeri[rnd.Next(zayifGeri.Length)];
-                    t.NotlandirmaTarihi = Min(odev.TeslimTarihi.AddDays(rnd.Next(1, 4)), simdi.AddHours(-1));
+                    var notBasi = Max(teslimTarihi, odev.TeslimTarihi);
+                    t.NotlandirmaTarihi = RastgeleZaman(rnd, notBasi, Min(notBasi.AddDays(3), simdi.AddHours(-1)));
                 }
                 db.Teslimler.Add(t);
             }
@@ -156,13 +161,30 @@ public static class DemoVeriSeeder
 
         // ---------- Duyurular ----------
         db.Duyurular.AddRange(
-            new Duyuru { Baslik = "SQL Sorguları ödevi için ek süre", Icerik = "Geç teslimler puan kesintisi olmadan kabul edilecektir.", DersId = vt.Id, YazarId = demoOgretmen.Id, OlusturmaTarihi = simdi.AddDays(-5) },
-            new Duyuru { Baslik = "Ara sınav tarihi", Icerik = "Ara sınav dersin ilk saatinde, laboratuvarda yapılacaktır.", DersId = ndp.Id, YazarId = ikinciOgretmen.Id, OlusturmaTarihi = simdi.AddDays(-2) });
+            new Duyuru { Baslik = "SQL Sorguları ödevi için ek süre", Icerik = "Geç teslimler puan kesintisi olmadan kabul edilecektir.", DersId = vt.Id, YazarId = demoOgretmen.Id, OlusturmaTarihi = simdi.Date.AddDays(-5).AddHours(14).AddMinutes(30) },
+            new Duyuru { Baslik = "Ara sınav tarihi", Icerik = "Ara sınav dersin ilk saatinde, laboratuvarda yapılacaktır.", DersId = ndp.Id, YazarId = ikinciOgretmen.Id, OlusturmaTarihi = simdi.Date.AddDays(-2).AddHours(11) });
 
         await db.SaveChangesAsync();
     }
 
     private static DateTime Min(DateTime a, DateTime b) => a < b ? a : b;
+    private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
+
+    /// <summary>
+    /// [alt, ust] aralığında, saati 09:00-23:30 arasında ve dakikası :00 ya da :30 olan
+    /// rastgele bir zaman seçer. Aralıkta uygun yarım saat yoksa ust'u yarım saate yuvarlar.
+    /// </summary>
+    private static DateTime RastgeleZaman(Random rnd, DateTime alt, DateTime ust)
+    {
+        var gunSayisi = Math.Max(0, (ust.Date - alt.Date).Days);
+        for (var deneme = 0; deneme < 20; deneme++)
+        {
+            var aday = alt.Date.AddDays(rnd.Next(gunSayisi + 1))
+                               .AddMinutes(9 * 60 + rnd.Next(30) * 30); // 30 dilim: 09:00 ... 23:30
+            if (aday >= alt && aday <= ust) return aday;
+        }
+        return ust.Date.AddMinutes(Math.Floor(ust.TimeOfDay.TotalMinutes / 30) * 30);
+    }
 
     private static string EpostaYap(string adSoyad) =>
         $"{Latinlestir(adSoyad).Replace(' ', '.')}@odevportali.test";
