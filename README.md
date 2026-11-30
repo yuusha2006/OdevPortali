@@ -60,7 +60,7 @@ Bütün AJAX istekleri anti-forgery token'ı `RequestVerificationToken` header'�
 
 ### Sayfalama
 
-Uzun listeler (Admin → Kullanıcılar, Ödevler, Teslimler) 10'ar kayıtlık sayfalara bölünür. Sayfalama veritabanında yapılır: generic repository'deki `SayfalaAsync` önce toplam kaydı sayar (`COUNT`), sonra yalnızca istenen sayfayı çeker (SQL Server'da `OFFSET ... FETCH NEXT`). Sonuç `SayfaliListe<T>` olarak döner. Ortak `_Sayfalama` partial'ı sayfa linklerini mevcut filtreleri koruyarak üretir.
+Uzun listeler (Admin → Kullanıcılar, Ödevler, Teslimler) 10'ar kayıtlık sayfalara bölünür. Sayfalama veritabanında yapılır: generic repository'deki `GetPagedAsync` (içeride `ToPagedListAsync`) önce toplam kaydı sayar (`COUNT`), sonra yalnızca istenen sayfayı çeker (SQL Server'da `OFFSET ... FETCH NEXT`). Sonuç `PagedList<T>` olarak döner. Ortak `_Sayfalama` partial'ı sayfa linklerini mevcut filtreleri koruyarak üretir.
 
 ## Kullanılan teknolojiler
 
@@ -163,13 +163,13 @@ OdevPortali/
 │   └── Migrations/
 ├── Extensions/                   ClaimsPrincipal yardımcıları
 ├── Models/
-│   ├── SayfaliListe.cs           Sayfalama sonucu (kayıtlar + sayfa bilgisi)
-│   ├── Entities/                 Veritabanı tabloları
+│   ├── PagedList.cs              Sayfalama sonucu (kayıtlar + sayfa bilgisi)
+│   ├── Entities/                 AppUser, Course, Enrollment, Assignment, Submission, Announcement
 │   └── ViewModels/               Form ve ekran modelleri
 ├── Repositories/
-│   ├── Abstract/                 IRepository<T>, özel arayüzler, IUnitOfWork
-│   └── Concrete/                 Repository<T>, özel repository'ler, UnitOfWork
-│   └── SayfalamaExtensions.cs    IQueryable için SayfalaAsync
+│   ├── Abstract/                 IRepository<T>, IUserRepository, ICourseRepository, IAssignmentRepository, ISubmissionRepository, IUnitOfWork
+│   ├── Concrete/                 Repository<T>, UserRepository, CourseRepository, AssignmentRepository, SubmissionRepository, UnitOfWork
+│   └── PagingExtensions.cs       IQueryable için ToPagedListAsync
 ├── Services/                     DosyaService (yükleme, silme, yol güvenliği)
 ├── Views/                        Genel arayüz sayfaları
 └── wwwroot/                      CSS, JS (AJAX yardımcıları), kütüphaneler
@@ -244,6 +244,17 @@ erDiagram
         string Icerik
     }
 ```
+
+Diyagram veritabanındaki tablo ve sütun adlarını gösterir. Koddaki sınıf ve özellik adları İngilizcedir; `AppDbContext` içinde Fluent API (`ToTable`, `HasColumnName`) ile Türkçe tablo ve sütunlara eşlenir:
+
+| Sınıf | Tablo | Örnek eşleme |
+|---|---|---|
+| `AppUser` | `Kullanicilar` | `FullName` → `AdSoyad`, `Role` → `Rol` |
+| `Course` | `Dersler` | `Code` → `Kod`, `TeacherId` → `OgretmenId` |
+| `Enrollment` | `DersKayitlari` | `CourseId` → `DersId`, `StudentId` → `OgrenciId` |
+| `Assignment` | `Odevler` | `Title` → `Baslik`, `DueDate` → `TeslimTarihi` |
+| `Submission` | `Teslimler` | `SubmittedAt` → `TeslimTarihi`, `Score` → `Puan`, `Status` → `Durum` |
+| `Announcement` | `Duyurular` | `Title` → `Baslik`, `AuthorId` → `YazarId` |
 
 Önemli kısıtlar:
 

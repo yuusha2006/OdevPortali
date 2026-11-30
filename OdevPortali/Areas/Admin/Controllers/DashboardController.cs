@@ -18,27 +18,27 @@ public class DashboardController : AdminBaseController
 
         var model = new DashboardViewModel
         {
-            ToplamOgrenci = await _uow.Kullanicilar.CountAsync(k => k.Rol == Rol.Ogrenci),
-            ToplamOgretmen = await _uow.Kullanicilar.CountAsync(k => k.Rol == Rol.Ogretmen),
+            ToplamOgrenci = await _uow.Users.CountAsync(k => k.Role == Role.Student),
+            ToplamOgretmen = await _uow.Users.CountAsync(k => k.Role == Role.Teacher),
             ToplamDers = ogrId is null
-                ? await _uow.Dersler.CountAsync()
-                : await _uow.Dersler.CountAsync(d => d.OgretmenId == ogrId),
+                ? await _uow.Courses.CountAsync()
+                : await _uow.Courses.CountAsync(d => d.TeacherId == ogrId),
             ToplamOdev = ogrId is null
-                ? await _uow.Odevler.CountAsync()
-                : await _uow.Odevler.CountAsync(o => o.Ders.OgretmenId == ogrId),
-            BekleyenTeslim = await _uow.Teslimler.CountAsync(t =>
-                t.Durum == TeslimDurumu.Bekliyor && (ogrId == null || t.Odev.Ders.OgretmenId == ogrId)),
-            GecTeslim = await _uow.Teslimler.CountAsync(t =>
-                t.GecTeslimMi && (ogrId == null || t.Odev.Ders.OgretmenId == ogrId)),
-            SonTeslimler = (await _uow.Teslimler.GetSonTeslimlerAsync(8, ogrId))
+                ? await _uow.Assignments.CountAsync()
+                : await _uow.Assignments.CountAsync(o => o.Course.TeacherId == ogrId),
+            BekleyenTeslim = await _uow.Submissions.CountAsync(t =>
+                t.Status == SubmissionStatus.Pending && (ogrId == null || t.Assignment.Course.TeacherId == ogrId)),
+            GecTeslim = await _uow.Submissions.CountAsync(t =>
+                t.IsLate && (ogrId == null || t.Assignment.Course.TeacherId == ogrId)),
+            SonTeslimler = (await _uow.Submissions.GetRecentAsync(8, ogrId))
                 .Select(t => new SonTeslimItem
                 {
                     TeslimId = t.Id,
-                    OgrenciAdi = t.Ogrenci.AdSoyad,
-                    OdevBaslik = t.Odev.Baslik,
-                    DersAdi = t.Odev.Ders.Ad,
-                    TeslimTarihi = t.TeslimTarihi,
-                    GecMi = t.GecTeslimMi
+                    OgrenciAdi = t.Student.FullName,
+                    OdevBaslik = t.Assignment.Title,
+                    DersAdi = t.Assignment.Course.Name,
+                    TeslimTarihi = t.SubmittedAt,
+                    GecMi = t.IsLate
                 }).ToList()
         };
 
@@ -54,42 +54,42 @@ public class DashboardController : AdminBaseController
     {
         var ogrId = OgretmenFiltresi;
 
-        var dersler = await _uow.Dersler.Query()
-            .Where(d => ogrId == null || d.OgretmenId == ogrId)
-            .OrderBy(d => d.Kod)
+        var dersler = await _uow.Courses.Query()
+            .Where(d => ogrId == null || d.TeacherId == ogrId)
+            .OrderBy(d => d.Code)
             .Select(d => new
             {
-                d.Kod,
-                d.Ad,
-                OgrenciSayisi = d.Kayitlar.Count,
-                OdevSayisi = d.Odevler.Count,
-                TeslimSayisi = d.Odevler.SelectMany(o => o.Teslimler).Count()
+                d.Code,
+                d.Name,
+                OgrenciSayisi = d.Enrollments.Count,
+                OdevSayisi = d.Assignments.Count,
+                TeslimSayisi = d.Assignments.SelectMany(o => o.Submissions).Count()
             })
             .ToListAsync();
 
-        var durumlar = await _uow.Teslimler.Query()
-            .Where(t => ogrId == null || t.Odev.Ders.OgretmenId == ogrId)
-            .GroupBy(t => t.Durum)
+        var durumlar = await _uow.Submissions.Query()
+            .Where(t => ogrId == null || t.Assignment.Course.TeacherId == ogrId)
+            .GroupBy(t => t.Status)
             .Select(g => new { Durum = g.Key, Adet = g.Count() })
             .ToListAsync();
 
-        int Adet(TeslimDurumu d) => durumlar.FirstOrDefault(x => x.Durum == d)?.Adet ?? 0;
+        int Adet(SubmissionStatus d) => durumlar.FirstOrDefault(x => x.Durum == d)?.Adet ?? 0;
 
         return Json(new
         {
             dersler = dersler.Select(d => new
             {
-                kod = d.Kod,
-                ad = d.Ad,
+                kod = d.Code,
+                ad = d.Name,
                 teslim = d.TeslimSayisi,
                 // Kayıtlı her öğrencinin her ödevi teslim etmesi beklenir
                 eksik = Math.Max(0, d.OgrenciSayisi * d.OdevSayisi - d.TeslimSayisi)
             }),
             durumlar = new
             {
-                bekliyor = Adet(TeslimDurumu.Bekliyor),
-                notlandirildi = Adet(TeslimDurumu.Notlandirildi),
-                iadeEdildi = Adet(TeslimDurumu.IadeEdildi)
+                bekliyor = Adet(SubmissionStatus.Pending),
+                notlandirildi = Adet(SubmissionStatus.Graded),
+                iadeEdildi = Adet(SubmissionStatus.Returned)
             }
         });
     }

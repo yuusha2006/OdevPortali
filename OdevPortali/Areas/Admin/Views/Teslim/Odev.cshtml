@@ -9,12 +9,12 @@
     <div class="col-md-6">
         <div class="card h-100">
             <div class="card-body">
-                <div class="small text-muted">@o.Ders.Kod - @o.Ders.Ad</div>
-                <h2 class="h5 mt-1">@o.Baslik</h2>
+                <div class="small text-muted">@o.Course.Code - @o.Course.Name</div>
+                <h2 class="h5 mt-1">@o.Title</h2>
                 <div class="small">
-                    Son teslim: <strong>@o.TeslimTarihi.ToString("dd MMM yyyy, HH:mm")</strong> ·
-                    Maks. puan: <strong>@o.MaksPuan</strong> ·
-                    Geç teslim: <strong>@(o.GecTeslimeIzin ? "Açık" : "Kapalı")</strong>
+                    Son teslim: <strong>@o.DueDate.ToString("dd MMM yyyy, HH:mm")</strong> ·
+                    Maks. puan: <strong>@o.MaxScore</strong> ·
+                    Geç teslim: <strong>@(o.AllowLateSubmission ? "Açık" : "Kapalı")</strong>
                 </div>
             </div>
         </div>
@@ -48,23 +48,23 @@
                         else
                         {
                             <td class="small">
-                                @t.TeslimTarihi.ToString("dd MMM yyyy, HH:mm")
-                                @if (t.GecTeslimMi) { <span class="badge text-bg-danger ms-1">Geç</span> }
-                                @if (!string.IsNullOrEmpty(t.OgrenciNotu))
+                                @t.SubmittedAt.ToString("dd MMM yyyy, HH:mm")
+                                @if (t.IsLate) { <span class="badge text-bg-danger ms-1">Geç</span> }
+                                @if (!string.IsNullOrEmpty(t.StudentNote))
                                 {
-                                    <i class="bi bi-chat-left-text text-muted ms-1" title="@t.OgrenciNotu"></i>
+                                    <i class="bi bi-chat-left-text text-muted ms-1" title="@t.StudentNote"></i>
                                 }
                             </td>
                             <td class="small">
-                                <a asp-action="Indir" asp-route-id="@t.Id"><i class="bi bi-download me-1"></i>@t.OrijinalDosyaAdi</a>
+                                <a asp-action="Indir" asp-route-id="@t.Id"><i class="bi bi-download me-1"></i>@t.OriginalFileName</a>
                             </td>
                             <td id="puan-@t.Id">
-                                @switch (t.Durum)
+                                @switch (t.Status)
                                 {
-                                    case TeslimDurumu.Notlandirildi:
-                                        <span class="badge text-bg-success">@t.Puan / @o.MaksPuan</span>
+                                    case SubmissionStatus.Graded:
+                                        <span class="badge text-bg-success">@t.Score / @o.MaxScore</span>
                                         break;
-                                    case TeslimDurumu.IadeEdildi:
+                                    case SubmissionStatus.Returned:
                                         <span class="badge text-bg-light text-danger border">İade edildi</span>
                                         break;
                                     default:
@@ -74,7 +74,7 @@
                             </td>
                             <td class="text-end">
                                 <button type="button" class="btn btn-sm btn-outline-primary btn-notlandir"
-                                        data-id="@t.Id" data-ad="@s.AdSoyad" data-puan="@t.Puan" data-geribildirim="@t.GeriBildirim" data-durum="@t.Durum">
+                                        data-id="@t.Id" data-ad="@s.AdSoyad" data-puan="@t.Score" data-geribildirim="@t.Feedback" data-durum="@t.Status">
                                     <i class="bi bi-pencil-square me-1"></i>Değerlendir
                                 </button>
                             </td>
@@ -107,8 +107,8 @@
                     <div class="form-text" id="iadeAciklama" hidden>Puan verilmez. Öğrenci geri bildirimi okuyup dosyasını yeniden yükler; süre dolmuş olsa bile yükleyebilir.</div>
                 </fieldset>
                 <div class="mb-3" id="puanAlani">
-                    <label for="notPuan" class="form-label">Puan (0 - @o.MaksPuan)</label>
-                    <input type="number" class="form-control" id="notPuan" min="0" max="@o.MaksPuan" required />
+                    <label for="notPuan" class="form-label">Puan (0 - @o.MaxScore)</label>
+                    <input type="number" class="form-control" id="notPuan" min="0" max="@o.MaxScore" required />
                 </div>
                 <div class="mb-1">
                     <label for="notGeriBildirim" class="form-label" id="geriBildirimEtiket">Geri bildirim</label>
@@ -150,7 +150,7 @@
                 document.getElementById('notTeslimId').value = btn.dataset.id;
                 puanKutusu.value = btn.dataset.puan || '';
                 document.getElementById('notGeriBildirim').value = btn.dataset.geribildirim || '';
-                document.getElementById(btn.dataset.durum === 'IadeEdildi' ? 'kararIade' : 'kararNot').checked = true;
+                document.getElementById(btn.dataset.durum === 'Returned' ? 'kararIade' : 'kararNot').checked = true;
                 kararUygula();
                 document.getElementById('notModalBaslik').textContent = 'Değerlendir: ' + btn.dataset.ad;
                 document.getElementById('notHata').textContent = '';
@@ -177,13 +177,13 @@
                 }
                 // Sayfayı yenilemeden satırı güncelle
                 const hucre = document.getElementById('puan-' + id);
-                hucre.innerHTML = sonuc.durum === 'IadeEdildi'
+                hucre.innerHTML = sonuc.durum === 'Returned'
                     ? '<span class="badge text-bg-light text-danger border">İade edildi</span>'
                     : `<span class="badge text-bg-success">${sonuc.puan} / ${sonuc.maksPuan}</span>`;
                 const btn = document.querySelector(`.btn-notlandir[data-id="${id}"]`);
                 // "Notlanan" sayacı: önceki ve yeni duruma göre artar ya da azalır
-                const oncekiNotlu = btn.dataset.durum === 'Notlandirildi';
-                const yeniNotlu = sonuc.durum === 'Notlandirildi';
+                const oncekiNotlu = btn.dataset.durum === 'Graded';
+                const yeniNotlu = sonuc.durum === 'Graded';
                 if (oncekiNotlu !== yeniNotlu) {
                     const sayac = document.getElementById('notlananSayi');
                     sayac.textContent = parseInt(sayac.textContent) + (yeniNotlu ? 1 : -1);

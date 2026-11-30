@@ -2,19 +2,19 @@
 @switch (Model.Durum)
 {
     case OgrenciOdevDurumu.Notlandirildi:
-        <span class="fw-semibold text-success">@Model.Teslim!.Puan<span class="text-secondary fw-normal">/@Model.Odev.MaksPuan</span></span>
+        <span class="fw-semibold text-success">@Model.Teslim!.Score<span class="text-secondary fw-normal">/@Model.Odev.MaxScore</span></span>
         break;
     case OgrenciOdevDurumu.IadeEdildi:
         <span class="small text-danger"><i class="bi bi-arrow-return-left me-1"></i>İade edildi, yeniden yükle</span>
         break;
     case OgrenciOdevDurumu.TeslimEdildi:
-        <span class="small" style="color: var(--kalem)"><i class="bi bi-check2 me-1"></i>Teslim edildi@(Model.Teslim!.GecTeslimMi ? " (geç)" : "")</span>
+        <span class="small" style="color: var(--kalem)"><i class="bi bi-check2 me-1"></i>Teslim edildi@(Model.Teslim!.IsLate ? " (geç)" : "")</span>
         break;
     case OgrenciOdevDurumu.SuresiDoldu:
         <span class="small text-secondary"><i class="bi bi-x-circle me-1"></i>Süresi doldu</span>
         break;
     default:
-        @if (Model.Odev.SuresiDolduMu)
+        @if (Model.Odev.IsOverdue)
         {
             <span class="small text-danger"><i class="bi bi-alarm me-1"></i>Gecikti, hâlâ teslim edebilirsin</span>
         }

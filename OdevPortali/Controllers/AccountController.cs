@@ -14,9 +14,9 @@ namespace OdevPortali.Controllers;
 public class AccountController : Controller
 {
     private readonly IUnitOfWork _uow;
-    private readonly IPasswordHasher<Kullanici> _hasher;
+    private readonly IPasswordHasher<AppUser> _hasher;
 
-    public AccountController(IUnitOfWork uow, IPasswordHasher<Kullanici> hasher)
+    public AccountController(IUnitOfWork uow, IPasswordHasher<AppUser> hasher)
     {
         _uow = uow;
         _hasher = hasher;
@@ -34,15 +34,15 @@ public class AccountController : Controller
     {
         if (!ModelState.IsValid) return View(model);
 
-        var kullanici = await _uow.Kullanicilar.GetByEmailAsync(model.Email);
+        var kullanici = await _uow.Users.GetByEmailAsync(model.Email);
         if (kullanici is null ||
-            _hasher.VerifyHashedPassword(kullanici, kullanici.SifreHash, model.Sifre) == PasswordVerificationResult.Failed)
+            _hasher.VerifyHashedPassword(kullanici, kullanici.PasswordHash, model.Sifre) == PasswordVerificationResult.Failed)
         {
             ModelState.AddModelError(string.Empty, "E-posta veya şifre hatalı.");
             return View(model);
         }
 
-        if (!kullanici.AktifMi)
+        if (!kullanici.IsActive)
         {
             ModelState.AddModelError(string.Empty, "Hesabınız pasif durumdadır. Yönetici ile iletişime geçiniz.");
             return View(model);
@@ -73,28 +73,28 @@ public class AccountController : Controller
         if (!ModelState.IsValid) return View(model);
 
         var email = model.Email.Trim().ToLowerInvariant();
-        if (await _uow.Kullanicilar.AnyAsync(k => k.Email == email))
+        if (await _uow.Users.AnyAsync(k => k.Email == email))
         {
             ModelState.AddModelError(nameof(model.Email), "Bu e-posta adresi zaten kayıtlı.");
             return View(model);
         }
-        if (await _uow.Kullanicilar.AnyAsync(k => k.OgrenciNo == model.OgrenciNo))
+        if (await _uow.Users.AnyAsync(k => k.StudentNumber == model.OgrenciNo))
         {
             ModelState.AddModelError(nameof(model.OgrenciNo), "Bu öğrenci numarası zaten kayıtlı.");
             return View(model);
         }
 
         // Dışarıdan kayıt olan herkes "Öğrenci" rolündedir. Öğretmenleri Admin ekler.
-        var kullanici = new Kullanici
+        var kullanici = new AppUser
         {
-            AdSoyad = model.AdSoyad.Trim(),
+            FullName = model.AdSoyad.Trim(),
             Email = email,
-            OgrenciNo = model.OgrenciNo.Trim(),
-            Rol = Rol.Ogrenci
+            StudentNumber = model.OgrenciNo.Trim(),
+            Role = Role.Student
         };
-        kullanici.SifreHash = _hasher.HashPassword(kullanici, model.Sifre);
+        kullanici.PasswordHash = _hasher.HashPassword(kullanici, model.Sifre);
 
-        await _uow.Kullanicilar.AddAsync(kullanici);
+        await _uow.Users.AddAsync(kullanici);
         await _uow.SaveAsync();
 
         TempData["Basari"] = "Kaydınız oluşturuldu. Şimdi giriş yapabilirsiniz.";
@@ -113,20 +113,20 @@ public class AccountController : Controller
     [Authorize, HttpGet]
     public async Task<IActionResult> Profil()
     {
-        var k = await _uow.Kullanicilar.GetByIdAsync(User.GetUserId());
+        var k = await _uow.Users.GetByIdAsync(User.GetUserId());
         if (k is null) return NotFound();
-        return View(ProfilSayfasi(k, new ProfilBilgiViewModel { AdSoyad = k.AdSoyad }));
+        return View(ProfilSayfasi(k, new ProfilBilgiViewModel { AdSoyad = k.FullName }));
     }
 
     [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ProfilGuncelle([Bind(Prefix = "Bilgi")] ProfilBilgiViewModel model)
     {
-        var k = await _uow.Kullanicilar.GetByIdAsync(User.GetUserId());
+        var k = await _uow.Users.GetByIdAsync(User.GetUserId());
         if (k is null) return NotFound();
         if (!ModelState.IsValid) return View(nameof(Profil), ProfilSayfasi(k, model));
 
-        k.AdSoyad = model.AdSoyad.Trim();
-        _uow.Kullanicilar.Update(k);
+        k.FullName = model.AdSoyad.Trim();
+        _uow.Users.Update(k);
         await _uow.SaveAsync();
 
         // Üst menüdeki ad, cookie'deki claim'den okunur; cookie yenilenir
@@ -140,46 +140,46 @@ public class AccountController : Controller
     [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> SifreDegistir([Bind(Prefix = "Sifre")] SifreDegistirViewModel model)
     {
-        var k = await _uow.Kullanicilar.GetByIdAsync(User.GetUserId());
+        var k = await _uow.Users.GetByIdAsync(User.GetUserId());
         if (k is null) return NotFound();
 
         if (ModelState.IsValid &&
-            _hasher.VerifyHashedPassword(k, k.SifreHash, model.MevcutSifre) == PasswordVerificationResult.Failed)
+            _hasher.VerifyHashedPassword(k, k.PasswordHash, model.MevcutSifre) == PasswordVerificationResult.Failed)
         {
             ModelState.AddModelError("Sifre.MevcutSifre", "Mevcut şifre hatalı.");
         }
         if (!ModelState.IsValid)
         {
-            var sayfa = ProfilSayfasi(k, new ProfilBilgiViewModel { AdSoyad = k.AdSoyad });
+            var sayfa = ProfilSayfasi(k, new ProfilBilgiViewModel { AdSoyad = k.FullName });
             return View(nameof(Profil), sayfa);
         }
 
-        k.SifreHash = _hasher.HashPassword(k, model.YeniSifre);
-        _uow.Kullanicilar.Update(k);
+        k.PasswordHash = _hasher.HashPassword(k, model.YeniSifre);
+        _uow.Users.Update(k);
         await _uow.SaveAsync();
 
         TempData["Basari"] = "Şifreniz değiştirildi. Bir sonraki girişte yeni şifrenizi kullanın.";
         return RedirectToAction(nameof(Profil));
     }
 
-    private static ProfilSayfaViewModel ProfilSayfasi(Kullanici k, ProfilBilgiViewModel bilgi) => new()
+    private static ProfilSayfaViewModel ProfilSayfasi(AppUser k, ProfilBilgiViewModel bilgi) => new()
     {
         Bilgi = bilgi,
         Email = k.Email,
-        RolAdi = k.Rol switch { Rol.Admin => "Yönetici", Rol.Ogretmen => "Öğretmen", _ => "Öğrenci" },
-        OgrenciNo = k.OgrenciNo,
-        KayitTarihi = k.OlusturmaTarihi
+        RolAdi = k.Role switch { Role.Admin => "Yönetici", Role.Teacher => "Öğretmen", _ => "Öğrenci" },
+        OgrenciNo = k.StudentNumber,
+        KayitTarihi = k.CreatedAt
     };
 
     /// <summary>Kullanıcının claim'leriyle kimlik doğrulama cookie'sini oluşturur.</summary>
-    private async Task<ClaimsPrincipal> GirisYapAsync(Kullanici kullanici, AuthenticationProperties props)
+    private async Task<ClaimsPrincipal> GirisYapAsync(AppUser kullanici, AuthenticationProperties props)
     {
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, kullanici.Id.ToString()),
-            new(ClaimTypes.Name, kullanici.AdSoyad),
+            new(ClaimTypes.Name, kullanici.FullName),
             new(ClaimTypes.Email, kullanici.Email),
-            new(ClaimTypes.Role, kullanici.Rol.ToString())
+            new(ClaimTypes.Role, kullanici.Role.ToString())
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, props);
@@ -190,7 +190,7 @@ public class AccountController : Controller
 
     private IActionResult YonlendirRoleGore(ClaimsPrincipal user)
     {
-        if (user.IsInRole(nameof(Rol.Admin)) || user.IsInRole(nameof(Rol.Ogretmen)))
+        if (user.IsInRole(nameof(Role.Admin)) || user.IsInRole(nameof(Role.Teacher)))
             return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
         return RedirectToAction("Index", "Home");
     }

@@ -1,7 +1,7 @@
 @model OgrenciAnaSayfaViewModel
 @{
     ViewData["Title"] = "Ana sayfa";
-    var ogrenciMi = User.IsInRole("Ogrenci");
+    var ogrenciMi = User.IsInRole("Student");
     var girisli = User.Identity?.IsAuthenticated == true;
     var siradaki = Model.YaklasanOdevler.FirstOrDefault();
 }
@@ -73,12 +73,12 @@ else
         @if (siradaki is not null)
         {
             <h1 class="h2 mb-2" style="max-width: 32ch">
-                Sıradaki teslimin <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@siradaki.Odev.Id" class="text-reset">@siradaki.Odev.Baslik</a>
+                Sıradaki teslimin <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@siradaki.Odev.Id" class="text-reset">@siradaki.Odev.Title</a>
             </h1>
             <p class="fs-5 mb-0">
-                <span class="ders-kodu me-2">@siradaki.Odev.Ders.Kod</span>
-                <partial name="_KalanSure" model="siradaki.Odev.TeslimTarihi" />
-                <span class="text-secondary ms-2 small">@siradaki.Odev.TeslimTarihi.ToString("dd MMMM dddd, HH:mm")</span>
+                <span class="ders-kodu me-2">@siradaki.Odev.Course.Code</span>
+                <partial name="_KalanSure" model="siradaki.Odev.DueDate" />
+                <span class="text-secondary ms-2 small">@siradaki.Odev.DueDate.ToString("dd MMMM dddd, HH:mm")</span>
             </p>
         }
         else
@@ -101,8 +101,8 @@ else
             {
                 <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@x.Odev.Id" class="odev-satiri @x.DurumCss">
                     <div class="d-flex flex-wrap justify-content-between gap-2">
-                        <span><span class="ders-kodu me-2">@x.Odev.Ders.Kod</span><span class="odev-baslik">@x.Odev.Baslik</span></span>
-                        <partial name="_KalanSure" model="x.Odev.TeslimTarihi" />
+                        <span><span class="ders-kodu me-2">@x.Odev.Course.Code</span><span class="odev-baslik">@x.Odev.Title</span></span>
+                        <partial name="_KalanSure" model="x.Odev.DueDate" />
                     </div>
                 </a>
             }
@@ -118,8 +118,8 @@ else
                     @foreach (var x in Model.SonNotlar)
                     {
                         <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@x.Odev.Id" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
-                            <span><span class="ders-kodu me-2">@x.Odev.Ders.Kod</span>@x.Odev.Baslik</span>
-                            <span class="fw-semibold text-success">@x.Teslim!.Puan<span class="text-secondary fw-normal">/@x.Odev.MaksPuan</span></span>
+                            <span><span class="ders-kodu me-2">@x.Odev.Course.Code</span>@x.Odev.Title</span>
+                            <span class="fw-semibold text-success">@x.Teslim!.Score<span class="text-secondary fw-normal">/@x.Odev.MaxScore</span></span>
                         </a>
                     }
                 </div>
@@ -143,12 +143,12 @@ else
                     <article class="list-group-item py-3">
                         <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
                             <h3 class="h6 mb-0">
-                                @if (d.Ders is not null) { <span class="ders-kodu me-2">@d.Ders.Kod</span> }
-                                @d.Baslik
+                                @if (d.Course is not null) { <span class="ders-kodu me-2">@d.Course.Code</span> }
+                                @d.Title
                             </h3>
-                            <time class="small text-secondary" datetime="@d.OlusturmaTarihi.ToString("yyyy-MM-dd")">@d.OlusturmaTarihi.ToString("dd MMMM yyyy")</time>
+                            <time class="small text-secondary" datetime="@d.CreatedAt.ToString("yyyy-MM-dd")">@d.CreatedAt.ToString("dd MMMM yyyy")</time>
                         </div>
-                        <p class="mb-0 small" style="white-space: pre-line; max-width: 75ch">@d.Icerik</p>
+                        <p class="mb-0 small" style="white-space: pre-line; max-width: 75ch">@d.Content</p>
                     </article>
                 }
             </div>

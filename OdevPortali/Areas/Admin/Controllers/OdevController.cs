@@ -26,10 +26,10 @@ public class OdevController : AdminBaseController
     public async Task<IActionResult> Index(int? dersId, int sayfa = 1)
     {
         var ogretmenId = OgretmenFiltresi;
-        var odevler = await _uow.Odevler.SayfalaAsync(sayfa, 10, q => q
-            .Where(o => (ogretmenId == null || o.Ders.OgretmenId == ogretmenId) && (dersId == null || o.DersId == dersId))
-            .Include(o => o.Ders).Include(o => o.Teslimler)
-            .OrderByDescending(o => o.TeslimTarihi).ThenBy(o => o.Id));
+        var odevler = await _uow.Assignments.GetPagedAsync(sayfa, 10, q => q
+            .Where(o => (ogretmenId == null || o.Course.TeacherId == ogretmenId) && (dersId == null || o.CourseId == dersId))
+            .Include(o => o.Course).Include(o => o.Submissions)
+            .OrderByDescending(o => o.DueDate).ThenBy(o => o.Id));
 
         ViewBag.Dersler = await DersSecenekleri(dersId);
         ViewBag.SeciliDers = dersId;
@@ -56,12 +56,12 @@ public class OdevController : AdminBaseController
             return View("Form", model);
         }
 
-        var odev = new Odev();
+        var odev = new Assignment();
         FormuEntityeAktar(model, odev);
         if (model.EkDosya is not null)
-            odev.EkDosyaYolu = await _dosya.KaydetAsync(model.EkDosya, Klasor);
+            odev.AttachmentPath = await _dosya.KaydetAsync(model.EkDosya, Klasor);
 
-        await _uow.Odevler.AddAsync(odev);
+        await _uow.Assignments.AddAsync(odev);
         await _uow.SaveAsync();
         Basari("Ödev yayınlandı.");
         return RedirectToAction(nameof(Index));
@@ -69,23 +69,23 @@ public class OdevController : AdminBaseController
 
     public async Task<IActionResult> Edit(int id)
     {
-        var odev = await _uow.Odevler.GetDetayAsync(id);
+        var odev = await _uow.Assignments.GetDetailsAsync(id);
         if (odev is null) return NotFound();
         if (!YetkiliMi(odev)) return Forbid();
 
         var model = new OdevFormViewModel
         {
             Id = odev.Id,
-            Baslik = odev.Baslik,
-            Aciklama = odev.Aciklama,
-            DersId = odev.DersId,
-            TeslimTarihi = odev.TeslimTarihi,
-            MaksPuan = odev.MaksPuan,
-            GecTeslimeIzin = odev.GecTeslimeIzin,
-            IzinliUzantilar = odev.IzinliUzantilar,
-            MaksDosyaBoyutuMB = odev.MaksDosyaBoyutuMB,
-            MevcutEkDosyaYolu = odev.EkDosyaYolu,
-            Dersler = await DersSecenekleri(odev.DersId)
+            Baslik = odev.Title,
+            Aciklama = odev.Description,
+            DersId = odev.CourseId,
+            TeslimTarihi = odev.DueDate,
+            MaksPuan = odev.MaxScore,
+            GecTeslimeIzin = odev.AllowLateSubmission,
+            IzinliUzantilar = odev.AllowedExtensions,
+            MaksDosyaBoyutuMB = odev.MaxFileSizeMB,
+            MevcutEkDosyaYolu = odev.AttachmentPath,
+            Dersler = await DersSecenekleri(odev.CourseId)
         };
         ViewData["Title"] = "Ödevi Düzenle";
         return View("Form", model);
@@ -95,7 +95,7 @@ public class OdevController : AdminBaseController
     [RequestSizeLimit(EkMaksMB * 1024 * 1024 + 1024 * 1024)]
     public async Task<IActionResult> Edit(int id, OdevFormViewModel model, bool ekDosyaSil = false)
     {
-        var odev = await _uow.Odevler.GetDetayAsync(id);
+        var odev = await _uow.Assignments.GetDetailsAsync(id);
         if (odev is null) return NotFound();
         if (!YetkiliMi(odev)) return Forbid();
 
@@ -103,7 +103,7 @@ public class OdevController : AdminBaseController
         await Dogrula(model);
         if (!ModelState.IsValid)
         {
-            model.MevcutEkDosyaYolu = odev.EkDosyaYolu;
+            model.MevcutEkDosyaYolu = odev.AttachmentPath;
             model.Dersler = await DersSecenekleri(model.DersId);
             ViewData["Title"] = "Ödevi Düzenle";
             return View("Form", model);
@@ -113,8 +113,8 @@ public class OdevController : AdminBaseController
 
         if (model.EkDosya is not null || ekDosyaSil)
         {
-            _dosya.Sil(odev.EkDosyaYolu);
-            odev.EkDosyaYolu = model.EkDosya is null ? null : await _dosya.KaydetAsync(model.EkDosya, Klasor);
+            _dosya.Sil(odev.AttachmentPath);
+            odev.AttachmentPath = model.EkDosya is null ? null : await _dosya.KaydetAsync(model.EkDosya, Klasor);
         }
 
         await _uow.SaveAsync();
@@ -125,15 +125,15 @@ public class OdevController : AdminBaseController
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        var odev = await _uow.Odevler.GetDetayAsync(id);
+        var odev = await _uow.Assignments.GetDetailsAsync(id);
         if (odev is null) return NotFound();
         if (!YetkiliMi(odev)) return Forbid();
 
         // Ödeve ait tüm dosyaları diskten de temizle
-        _dosya.Sil(odev.EkDosyaYolu);
-        foreach (var t in odev.Teslimler) _dosya.Sil(t.DosyaYolu);
+        _dosya.Sil(odev.AttachmentPath);
+        foreach (var t in odev.Submissions) _dosya.Sil(t.FilePath);
 
-        _uow.Odevler.Remove(odev);
+        _uow.Assignments.Remove(odev);
         await _uow.SaveAsync();
         Basari("Ödev ve teslimleri silindi.");
         return RedirectToAction(nameof(Index));
@@ -141,22 +141,22 @@ public class OdevController : AdminBaseController
 
     public async Task<IActionResult> EkDosya(int id)
     {
-        var odev = await _uow.Odevler.GetDetayAsync(id);
-        if (odev is null || odev.EkDosyaYolu is null) return NotFound();
+        var odev = await _uow.Assignments.GetDetailsAsync(id);
+        if (odev is null || odev.AttachmentPath is null) return NotFound();
         if (!YetkiliMi(odev)) return Forbid();
 
-        var yol = _dosya.TamYol(odev.EkDosyaYolu);
+        var yol = _dosya.TamYol(odev.AttachmentPath);
         if (yol is null || !System.IO.File.Exists(yol)) return NotFound();
-        return PhysicalFile(yol, "application/octet-stream", $"{odev.Baslik}{Path.GetExtension(yol)}");
+        return PhysicalFile(yol, "application/octet-stream", $"{odev.Title}{Path.GetExtension(yol)}");
     }
 
     // ---------- Yardımcılar ----------
 
-    private bool YetkiliMi(Odev odev) => AdminMi || odev.Ders.OgretmenId == AktifKullaniciId;
+    private bool YetkiliMi(Assignment odev) => AdminMi || odev.Course.TeacherId == AktifKullaniciId;
 
     private async Task Dogrula(OdevFormViewModel model)
     {
-        var dersYetkili = await _uow.Dersler.AnyAsync(d => d.Id == model.DersId && (AdminMi || d.OgretmenId == AktifKullaniciId));
+        var dersYetkili = await _uow.Courses.AnyAsync(d => d.Id == model.DersId && (AdminMi || d.TeacherId == AktifKullaniciId));
         if (!dersYetkili)
             ModelState.AddModelError(nameof(model.DersId), "Geçerli bir ders seçiniz.");
 
@@ -180,22 +180,22 @@ public class OdevController : AdminBaseController
             ModelState.AddModelError(nameof(model.IzinliUzantilar), "En az bir uzantı giriniz.");
     }
 
-    private static void FormuEntityeAktar(OdevFormViewModel m, Odev o)
+    private static void FormuEntityeAktar(OdevFormViewModel m, Assignment o)
     {
-        o.Baslik = m.Baslik.Trim();
-        o.Aciklama = m.Aciklama;
-        o.DersId = m.DersId;
-        o.TeslimTarihi = m.TeslimTarihi;
-        o.MaksPuan = m.MaksPuan;
-        o.GecTeslimeIzin = m.GecTeslimeIzin;
-        o.IzinliUzantilar = m.IzinliUzantilar;
-        o.MaksDosyaBoyutuMB = m.MaksDosyaBoyutuMB;
+        o.Title = m.Baslik.Trim();
+        o.Description = m.Aciklama;
+        o.CourseId = m.DersId;
+        o.DueDate = m.TeslimTarihi;
+        o.MaxScore = m.MaksPuan;
+        o.AllowLateSubmission = m.GecTeslimeIzin;
+        o.AllowedExtensions = m.IzinliUzantilar;
+        o.MaxFileSizeMB = m.MaksDosyaBoyutuMB;
     }
 
     private async Task<List<SelectListItem>> DersSecenekleri(int? secili) =>
-        await _uow.Dersler.Query()
-            .Where(d => AdminMi || d.OgretmenId == AktifKullaniciId)
-            .OrderBy(d => d.Kod)
-            .Select(d => new SelectListItem($"{d.Kod} - {d.Ad}", d.Id.ToString(), d.Id == secili))
+        await _uow.Courses.Query()
+            .Where(d => AdminMi || d.TeacherId == AktifKullaniciId)
+            .OrderBy(d => d.Code)
+            .Select(d => new SelectListItem($"{d.Code} - {d.Name}", d.Id.ToString(), d.Id == secili))
             .ToListAsync();
 }

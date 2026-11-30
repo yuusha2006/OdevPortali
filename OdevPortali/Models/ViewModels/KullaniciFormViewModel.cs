@@ -18,7 +18,7 @@ public class KullaniciFormViewModel
     public string Email { get; set; } = null!;
 
     [Display(Name = "Rol")]
-    public Rol Rol { get; set; } = Rol.Ogrenci;
+    public Role Rol { get; set; } = Role.Student;
 
     [StringLength(20)]
     [Display(Name = "Öğrenci No")]

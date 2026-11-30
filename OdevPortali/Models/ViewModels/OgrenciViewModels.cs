@@ -14,14 +14,14 @@ public enum OgrenciOdevDurumu
 
 public class OgrenciOdevItem
 {
-    public Odev Odev { get; set; } = null!;
-    public Teslim? Teslim { get; set; }
+    public Assignment Odev { get; set; } = null!;
+    public Submission? Teslim { get; set; }
 
     public OgrenciOdevDurumu Durum =>
-        Teslim?.Durum == TeslimDurumu.Notlandirildi ? OgrenciOdevDurumu.Notlandirildi
-        : Teslim?.Durum == TeslimDurumu.IadeEdildi ? OgrenciOdevDurumu.IadeEdildi
+        Teslim?.Status == SubmissionStatus.Graded ? OgrenciOdevDurumu.Notlandirildi
+        : Teslim?.Status == SubmissionStatus.Returned ? OgrenciOdevDurumu.IadeEdildi
         : Teslim is not null ? OgrenciOdevDurumu.TeslimEdildi
-        : Odev.SuresiDolduMu && !Odev.GecTeslimeIzin ? OgrenciOdevDurumu.SuresiDoldu
+        : Odev.IsOverdue && !Odev.AllowLateSubmission ? OgrenciOdevDurumu.SuresiDoldu
         : OgrenciOdevDurumu.TeslimEdilmedi;
 
     /// <summary>Listede sol kenar rengini belirleyen CSS sınıfı.</summary>
@@ -31,7 +31,7 @@ public class OgrenciOdevItem
         OgrenciOdevDurumu.IadeEdildi => "durum-gecikti",
         OgrenciOdevDurumu.TeslimEdildi => "durum-teslim",
         OgrenciOdevDurumu.SuresiDoldu => "durum-kacti",
-        _ => Odev.SuresiDolduMu ? "durum-gecikti" : "durum-bekliyor"
+        _ => Odev.IsOverdue ? "durum-gecikti" : "durum-bekliyor"
     };
 
     /// <summary>
@@ -39,8 +39,8 @@ public class OgrenciOdevItem
     /// İade edilen teslim, süre dolmuş olsa bile yeniden yüklenebilir.
     /// </summary>
     public bool YuklemeYapilabilir =>
-        Teslim?.Durum == TeslimDurumu.IadeEdildi
-        || (Teslim?.Durum != TeslimDurumu.Notlandirildi && (!Odev.SuresiDolduMu || Odev.GecTeslimeIzin));
+        Teslim?.Status == SubmissionStatus.Returned
+        || (Teslim?.Status != SubmissionStatus.Graded && (!Odev.IsOverdue || Odev.AllowLateSubmission));
 }
 
 public class OgrenciOdevlerViewModel
@@ -51,14 +51,14 @@ public class OgrenciOdevlerViewModel
 
 public class OgrenciDersItem
 {
-    public Ders Ders { get; set; } = null!;
+    public Course Ders { get; set; } = null!;
     public int OdevSayisi { get; set; }
     public int TeslimSayisi { get; set; }
 }
 
 public class OgrenciAnaSayfaViewModel
 {
-    public List<Duyuru> Duyurular { get; set; } = new();
+    public List<Announcement> Duyurular { get; set; } = new();
     public List<OgrenciOdevItem> YaklasanOdevler { get; set; } = new();
     public List<OgrenciOdevItem> SonNotlar { get; set; } = new();
 }
@@ -66,12 +66,12 @@ public class OgrenciAnaSayfaViewModel
 /// <summary>Notlarım sayfasında bir dersin satırları ve ortalaması.</summary>
 public class DersNotlariItem
 {
-    public Ders Ders { get; set; } = null!;
+    public Course Ders { get; set; } = null!;
     public List<OgrenciOdevItem> Odevler { get; set; } = new();
 
     public IEnumerable<OgrenciOdevItem> Notlananlar => Odevler.Where(x => x.Durum == OgrenciOdevDurumu.Notlandirildi);
-    public int ToplamPuan => Notlananlar.Sum(x => x.Teslim!.Puan ?? 0);
-    public int ToplamMaks => Notlananlar.Sum(x => x.Odev.MaksPuan);
+    public int ToplamPuan => Notlananlar.Sum(x => x.Teslim!.Score ?? 0);
+    public int ToplamMaks => Notlananlar.Sum(x => x.Odev.MaxScore);
 
     /// <summary>
     /// Ödevlerin maksimum puanları farklı olabileceği için ortalama yüzde olarak hesaplanır:

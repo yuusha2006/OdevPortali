@@ -17,11 +17,11 @@ public static class DbSeeder
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<Kullanici>>();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
 
         await db.Database.MigrateAsync();
 
-        if (!await db.Kullanicilar.AnyAsync())
+        if (!await db.Users.AnyAsync())
             await TemelVeriAsync(db, config, hasher);
 
         // Tanıtım için zengin örnek veri (yalnızca bir kez eklenir)
@@ -29,47 +29,47 @@ public static class DbSeeder
         await DemoVeriSeeder.SeedAsync(db, config, hasher, dosya);
     }
 
-    private static async Task TemelVeriAsync(AppDbContext db, IConfiguration config, IPasswordHasher<Kullanici> hasher)
+    private static async Task TemelVeriAsync(AppDbContext db, IConfiguration config, IPasswordHasher<AppUser> hasher)
     {
         var seed = config.GetSection("Seed");
         var sifre = seed["DemoSifre"] ?? "Demo123!";
 
-        Kullanici Olustur(string ad, string email, Rol rol, string? no = null)
+        AppUser Olustur(string ad, string email, Role rol, string? no = null)
         {
-            var k = new Kullanici { AdSoyad = ad, Email = email, Rol = rol, OgrenciNo = no };
-            k.SifreHash = hasher.HashPassword(k, sifre);
+            var k = new AppUser { FullName = ad, Email = email, Role = rol, StudentNumber = no };
+            k.PasswordHash = hasher.HashPassword(k, sifre);
             return k;
         }
 
-        var admin = Olustur("Sistem Yöneticisi", seed["AdminEmail"] ?? "admin@odevportali.test", Rol.Admin);
-        var ogretmen = Olustur("Demo Öğretmen", seed["OgretmenEmail"] ?? "ogretmen@odevportali.test", Rol.Ogretmen);
-        var ogrenci = Olustur("Demo Öğrenci", seed["OgrenciEmail"] ?? "ogrenci@odevportali.test", Rol.Ogrenci, "B000000000");
-        db.Kullanicilar.AddRange(admin, ogretmen, ogrenci);
+        var admin = Olustur("Sistem Yöneticisi", seed["AdminEmail"] ?? "admin@odevportali.test", Role.Admin);
+        var ogretmen = Olustur("Demo Öğretmen", seed["OgretmenEmail"] ?? "ogretmen@odevportali.test", Role.Teacher);
+        var ogrenci = Olustur("Demo Öğrenci", seed["OgrenciEmail"] ?? "ogrenci@odevportali.test", Role.Student, "B000000000");
+        db.Users.AddRange(admin, ogretmen, ogrenci);
         await db.SaveChangesAsync();
 
-        var ders = new Ders
+        var ders = new Course
         {
-            Kod = "BSM301",
-            Ad = "İnternet Programcılığı",
-            Aciklama = "ASP.NET Core MVC ile web uygulama geliştirme.",
-            OgretmenId = ogretmen.Id
+            Code = "BSM301",
+            Name = "İnternet Programcılığı",
+            Description = "ASP.NET Core MVC ile web uygulama geliştirme.",
+            TeacherId = ogretmen.Id
         };
-        db.Dersler.Add(ders);
+        db.Courses.Add(ders);
         await db.SaveChangesAsync();
 
-        db.DersKayitlari.Add(new DersKayit { DersId = ders.Id, OgrenciId = ogrenci.Id });
-        db.Odevler.Add(new Odev
+        db.Enrollments.Add(new Enrollment { CourseId = ders.Id, StudentId = ogrenci.Id });
+        db.Assignments.Add(new Assignment
         {
-            DersId = ders.Id,
-            Baslik = "MVC Giriş Ödevi",
-            Aciklama = "Basit bir ASP.NET Core MVC projesi oluşturup zip olarak yükleyiniz.",
-            TeslimTarihi = DateTime.Today.AddDays(7).AddHours(23).AddMinutes(59)
+            CourseId = ders.Id,
+            Title = "MVC Giriş Ödevi",
+            Description = "Basit bir ASP.NET Core MVC projesi oluşturup zip olarak yükleyiniz.",
+            DueDate = DateTime.Today.AddDays(7).AddHours(23).AddMinutes(59)
         });
-        db.Duyurular.Add(new Duyuru
+        db.Announcements.Add(new Announcement
         {
-            Baslik = "Ödev Dağıtım Portalına Hoş Geldiniz",
-            Icerik = "Ödevlerinizi bu portal üzerinden takip edip teslim edebilirsiniz.",
-            YazarId = admin.Id
+            Title = "Ödev Dağıtım Portalına Hoş Geldiniz",
+            Content = "Ödevlerinizi bu portal üzerinden takip edip teslim edebilirsiniz.",
+            AuthorId = admin.Id
         });
         await db.SaveChangesAsync();
     }

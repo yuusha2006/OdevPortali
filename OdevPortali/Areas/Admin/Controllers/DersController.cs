@@ -15,12 +15,12 @@ public class DersController : AdminBaseController
 
     public async Task<IActionResult> Index()
     {
-        var dersler = await _uow.Dersler.Query()
-            .Where(d => AdminMi || d.OgretmenId == AktifKullaniciId)
-            .Include(d => d.Ogretmen)
-            .Include(d => d.Kayitlar)
-            .Include(d => d.Odevler)
-            .OrderBy(d => d.Kod)
+        var dersler = await _uow.Courses.Query()
+            .Where(d => AdminMi || d.TeacherId == AktifKullaniciId)
+            .Include(d => d.Teacher)
+            .Include(d => d.Enrollments)
+            .Include(d => d.Assignments)
+            .OrderBy(d => d.Code)
             .ToListAsync();
         ViewData["Title"] = "Dersler";
         return View(dersler);
@@ -46,13 +46,13 @@ public class DersController : AdminBaseController
             return View("Form", model);
         }
 
-        await _uow.Dersler.AddAsync(new Ders
+        await _uow.Courses.AddAsync(new Course
         {
-            Kod = model.Kod.Trim().ToUpperInvariant(),
-            Ad = model.Ad.Trim(),
-            Aciklama = model.Aciklama,
-            AktifMi = model.AktifMi,
-            OgretmenId = model.OgretmenId
+            Code = model.Kod.Trim().ToUpperInvariant(),
+            Name = model.Ad.Trim(),
+            Description = model.Aciklama,
+            IsActive = model.AktifMi,
+            TeacherId = model.OgretmenId
         });
         await _uow.SaveAsync();
         Basari("Ders oluşturuldu.");
@@ -61,14 +61,14 @@ public class DersController : AdminBaseController
 
     public async Task<IActionResult> Edit(int id)
     {
-        var ders = await _uow.Dersler.GetByIdAsync(id);
+        var ders = await _uow.Courses.GetByIdAsync(id);
         if (ders is null) return NotFound();
         if (!YetkiliMi(ders)) return Forbid();
 
         var model = new DersFormViewModel
         {
-            Id = ders.Id, Kod = ders.Kod, Ad = ders.Ad, Aciklama = ders.Aciklama,
-            AktifMi = ders.AktifMi, OgretmenId = ders.OgretmenId
+            Id = ders.Id, Kod = ders.Code, Ad = ders.Name, Aciklama = ders.Description,
+            AktifMi = ders.IsActive, OgretmenId = ders.TeacherId
         };
         await OgretmenListesiDoldur(model);
         ViewData["Title"] = "Dersi Düzenle";
@@ -78,12 +78,12 @@ public class DersController : AdminBaseController
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, DersFormViewModel model)
     {
-        var ders = await _uow.Dersler.GetByIdAsync(id);
+        var ders = await _uow.Courses.GetByIdAsync(id);
         if (ders is null) return NotFound();
         if (!YetkiliMi(ders)) return Forbid();
 
         model.Id = id;
-        if (!AdminMi) model.OgretmenId = ders.OgretmenId;
+        if (!AdminMi) model.OgretmenId = ders.TeacherId;
         await Dogrula(model);
         if (!ModelState.IsValid)
         {
@@ -92,11 +92,11 @@ public class DersController : AdminBaseController
             return View("Form", model);
         }
 
-        ders.Kod = model.Kod.Trim().ToUpperInvariant();
-        ders.Ad = model.Ad.Trim();
-        ders.Aciklama = model.Aciklama;
-        ders.AktifMi = model.AktifMi;
-        ders.OgretmenId = model.OgretmenId;
+        ders.Code = model.Kod.Trim().ToUpperInvariant();
+        ders.Name = model.Ad.Trim();
+        ders.Description = model.Aciklama;
+        ders.IsActive = model.AktifMi;
+        ders.TeacherId = model.OgretmenId;
         await _uow.SaveAsync();
         Basari("Ders güncellendi.");
         return RedirectToAction(nameof(Index));
@@ -105,17 +105,17 @@ public class DersController : AdminBaseController
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        var ders = await _uow.Dersler.GetByIdAsync(id);
+        var ders = await _uow.Courses.GetByIdAsync(id);
         if (ders is null) return NotFound();
         if (!YetkiliMi(ders)) return Forbid();
 
-        if (await _uow.Odevler.AnyAsync(o => o.DersId == id))
+        if (await _uow.Assignments.AnyAsync(o => o.CourseId == id))
         {
             Hata("Bu derse ait ödevler var. Önce ödevleri silin veya dersi pasif yapın.");
             return RedirectToAction(nameof(Index));
         }
 
-        _uow.Dersler.Remove(ders);
+        _uow.Courses.Remove(ders);
         await _uow.SaveAsync();
         Basari("Ders silindi.");
         return RedirectToAction(nameof(Index));
@@ -125,46 +125,46 @@ public class DersController : AdminBaseController
 
     public async Task<IActionResult> Ogrenciler(int id)
     {
-        var ders = await _uow.Dersler.Query()
-            .Include(d => d.Kayitlar).ThenInclude(k => k.Ogrenci)
+        var ders = await _uow.Courses.Query()
+            .Include(d => d.Enrollments).ThenInclude(k => k.Student)
             .FirstOrDefaultAsync(d => d.Id == id);
         if (ders is null) return NotFound();
         if (!YetkiliMi(ders)) return Forbid();
 
-        var kayitliIdler = ders.Kayitlar.Select(k => k.OgrenciId).ToList();
-        var eklenebilir = await _uow.Kullanicilar.Query()
-            .Where(k => k.Rol == Rol.Ogrenci && k.AktifMi && !kayitliIdler.Contains(k.Id))
-            .OrderBy(k => k.AdSoyad)
-            .Select(k => new SelectListItem($"{k.AdSoyad} ({k.OgrenciNo})", k.Id.ToString()))
+        var kayitliIdler = ders.Enrollments.Select(k => k.StudentId).ToList();
+        var eklenebilir = await _uow.Users.Query()
+            .Where(k => k.Role == Role.Student && k.IsActive && !kayitliIdler.Contains(k.Id))
+            .OrderBy(k => k.FullName)
+            .Select(k => new SelectListItem($"{k.FullName} ({k.StudentNumber})", k.Id.ToString()))
             .ToListAsync();
 
         var model = new DersOgrencileriViewModel
         {
             DersId = ders.Id,
-            DersAdi = ders.Ad,
-            DersKodu = ders.Kod,
-            Kayitlilar = ders.Kayitlar
-                .OrderBy(k => k.Ogrenci.AdSoyad)
-                .Select(k => (k.Id, k.OgrenciId, k.Ogrenci.AdSoyad, k.Ogrenci.OgrenciNo, k.Ogrenci.Email, k.OlusturmaTarihi))
+            DersAdi = ders.Name,
+            DersKodu = ders.Code,
+            Kayitlilar = ders.Enrollments
+                .OrderBy(k => k.Student.FullName)
+                .Select(k => (k.Id, k.StudentId, k.Student.FullName, k.Student.StudentNumber, k.Student.Email, k.CreatedAt))
                 .ToList(),
             EklenebilirOgrenciler = eklenebilir
         };
-        ViewData["Title"] = $"{ders.Kod} - Kayıtlı Öğrenciler";
+        ViewData["Title"] = $"{ders.Code} - Kayıtlı Öğrenciler";
         return View(model);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> OgrenciEkle(int dersId, int ogrenciId)
     {
-        var ders = await _uow.Dersler.GetByIdAsync(dersId);
+        var ders = await _uow.Courses.GetByIdAsync(dersId);
         if (ders is null) return NotFound();
         if (!YetkiliMi(ders)) return Forbid();
 
-        var ogrenciVar = await _uow.Kullanicilar.AnyAsync(k => k.Id == ogrenciId && k.Rol == Rol.Ogrenci);
-        var zatenKayitli = await _uow.DersKayitlari.AnyAsync(k => k.DersId == dersId && k.OgrenciId == ogrenciId);
+        var ogrenciVar = await _uow.Users.AnyAsync(k => k.Id == ogrenciId && k.Role == Role.Student);
+        var zatenKayitli = await _uow.Enrollments.AnyAsync(k => k.CourseId == dersId && k.StudentId == ogrenciId);
         if (ogrenciVar && !zatenKayitli)
         {
-            await _uow.DersKayitlari.AddAsync(new DersKayit { DersId = dersId, OgrenciId = ogrenciId });
+            await _uow.Enrollments.AddAsync(new Enrollment { CourseId = dersId, StudentId = ogrenciId });
             await _uow.SaveAsync();
             Basari("Öğrenci derse eklendi.");
         }
@@ -174,37 +174,37 @@ public class DersController : AdminBaseController
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> OgrenciCikar(int kayitId)
     {
-        var kayit = await _uow.DersKayitlari.Query().Include(k => k.Ders)
+        var kayit = await _uow.Enrollments.Query().Include(k => k.Course)
             .FirstOrDefaultAsync(k => k.Id == kayitId);
         if (kayit is null) return NotFound();
-        if (!YetkiliMi(kayit.Ders)) return Forbid();
+        if (!YetkiliMi(kayit.Course)) return Forbid();
 
-        _uow.DersKayitlari.Remove(kayit);
+        _uow.Enrollments.Remove(kayit);
         await _uow.SaveAsync();
         Basari("Öğrenci dersten çıkarıldı.");
-        return RedirectToAction(nameof(Ogrenciler), new { id = kayit.DersId });
+        return RedirectToAction(nameof(Ogrenciler), new { id = kayit.CourseId });
     }
 
     // ---------- Yardımcılar ----------
 
-    private bool YetkiliMi(Ders ders) => AdminMi || ders.OgretmenId == AktifKullaniciId;
+    private bool YetkiliMi(Course ders) => AdminMi || ders.TeacherId == AktifKullaniciId;
 
     private async Task Dogrula(DersFormViewModel model)
     {
         var kod = model.Kod?.Trim().ToUpperInvariant();
-        if (kod is not null && await _uow.Dersler.AnyAsync(d => d.Kod == kod && d.Id != model.Id))
+        if (kod is not null && await _uow.Courses.AnyAsync(d => d.Code == kod && d.Id != model.Id))
             ModelState.AddModelError(nameof(model.Kod), "Bu ders kodu zaten kullanılıyor.");
 
-        if (!await _uow.Kullanicilar.AnyAsync(k => k.Id == model.OgretmenId && k.Rol == Rol.Ogretmen))
+        if (!await _uow.Users.AnyAsync(k => k.Id == model.OgretmenId && k.Role == Role.Teacher))
             ModelState.AddModelError(nameof(model.OgretmenId), "Geçerli bir öğretmen seçiniz.");
     }
 
     private async Task OgretmenListesiDoldur(DersFormViewModel model)
     {
-        model.Ogretmenler = await _uow.Kullanicilar.Query()
-            .Where(k => k.Rol == Rol.Ogretmen && k.AktifMi)
-            .OrderBy(k => k.AdSoyad)
-            .Select(k => new SelectListItem(k.AdSoyad, k.Id.ToString()))
+        model.Ogretmenler = await _uow.Users.Query()
+            .Where(k => k.Role == Role.Teacher && k.IsActive)
+            .OrderBy(k => k.FullName)
+            .Select(k => new SelectListItem(k.FullName, k.Id.ToString()))
             .ToListAsync();
     }
 }

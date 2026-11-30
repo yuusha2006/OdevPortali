@@ -30,15 +30,15 @@ public class OgrenciController : Controller
 
     public async Task<IActionResult> Derslerim()
     {
-        var dersler = await _uow.Dersler.Query()
-            .Where(d => d.Kayitlar.Any(k => k.OgrenciId == OgrenciId))
-            .Include(d => d.Ogretmen)
-            .OrderBy(d => d.Kod)
+        var dersler = await _uow.Courses.Query()
+            .Where(d => d.Enrollments.Any(k => k.StudentId == OgrenciId))
+            .Include(d => d.Teacher)
+            .OrderBy(d => d.Code)
             .Select(d => new OgrenciDersItem
             {
                 Ders = d,
-                OdevSayisi = d.Odevler.Count(o => o.YayinTarihi <= DateTime.Now),
-                TeslimSayisi = d.Odevler.SelectMany(o => o.Teslimler).Count(t => t.OgrenciId == OgrenciId)
+                OdevSayisi = d.Assignments.Count(o => o.PublishedAt <= DateTime.Now),
+                TeslimSayisi = d.Assignments.SelectMany(o => o.Submissions).Count(t => t.StudentId == OgrenciId)
             })
             .ToListAsync();
         return View(dersler);
@@ -49,17 +49,17 @@ public class OgrenciController : Controller
     public async Task<IActionResult> DerseKatil(string kod)
     {
         kod = (kod ?? "").Trim().ToUpperInvariant();
-        var ders = await _uow.Dersler.FirstOrDefaultAsync(d => d.Kod == kod);
+        var ders = await _uow.Courses.FirstOrDefaultAsync(d => d.Code == kod);
 
-        if (ders is null || !ders.AktifMi)
+        if (ders is null || !ders.IsActive)
             TempData["Hata"] = "Bu koda sahip aktif bir ders bulunamadı.";
-        else if (await _uow.DersKayitlari.AnyAsync(k => k.DersId == ders.Id && k.OgrenciId == OgrenciId))
+        else if (await _uow.Enrollments.AnyAsync(k => k.CourseId == ders.Id && k.StudentId == OgrenciId))
             TempData["Hata"] = "Bu derse zaten kayıtlısınız.";
         else
         {
-            await _uow.DersKayitlari.AddAsync(new DersKayit { DersId = ders.Id, OgrenciId = OgrenciId });
+            await _uow.Enrollments.AddAsync(new Enrollment { CourseId = ders.Id, StudentId = OgrenciId });
             await _uow.SaveAsync();
-            TempData["Basari"] = $"{ders.Kod} - {ders.Ad} dersine katıldınız.";
+            TempData["Basari"] = $"{ders.Code} - {ders.Name} dersine katıldınız.";
         }
         return RedirectToAction(nameof(Derslerim));
     }
@@ -68,9 +68,9 @@ public class OgrenciController : Controller
 
     public async Task<IActionResult> Odevler(string filtre = "hepsi", int? dersId = null)
     {
-        var liste = (await _uow.Odevler.GetOgrenciOdevleriAsync(OgrenciId))
-            .Where(o => dersId == null || o.DersId == dersId)
-            .Select(o => new OgrenciOdevItem { Odev = o, Teslim = o.Teslimler.FirstOrDefault() })
+        var liste = (await _uow.Assignments.GetStudentAssignmentsAsync(OgrenciId))
+            .Where(o => dersId == null || o.CourseId == dersId)
+            .Select(o => new OgrenciOdevItem { Odev = o, Teslim = o.Submissions.FirstOrDefault() })
             .ToList();
 
         liste = filtre switch
@@ -89,17 +89,17 @@ public class OgrenciController : Controller
     /// <summary>Öğrencinin tüm derslerdeki ödevleri, puanları ve ders/genel ortalamaları.</summary>
     public async Task<IActionResult> Notlarim()
     {
-        var odevler = await _uow.Odevler.GetOgrenciOdevleriAsync(OgrenciId);
+        var odevler = await _uow.Assignments.GetStudentAssignmentsAsync(OgrenciId);
         var model = new NotlarimViewModel
         {
             Dersler = odevler
-                .GroupBy(o => o.DersId)
-                .OrderBy(g => g.First().Ders.Kod)
+                .GroupBy(o => o.CourseId)
+                .OrderBy(g => g.First().Course.Code)
                 .Select(g => new DersNotlariItem
                 {
-                    Ders = g.First().Ders,
-                    Odevler = g.OrderBy(o => o.TeslimTarihi)
-                               .Select(o => new OgrenciOdevItem { Odev = o, Teslim = o.Teslimler.FirstOrDefault() })
+                    Ders = g.First().Course,
+                    Odevler = g.OrderBy(o => o.DueDate)
+                               .Select(o => new OgrenciOdevItem { Odev = o, Teslim = o.Submissions.FirstOrDefault() })
                                .ToList()
                 })
                 .ToList()
@@ -127,7 +127,7 @@ public class OgrenciController : Controller
         var odev = item.Odev;
         if (!item.YuklemeYapilabilir)
         {
-            var neden = item.Teslim?.Durum == TeslimDurumu.Notlandirildi
+            var neden = item.Teslim?.Status == SubmissionStatus.Graded
                 ? "Notlandırılmış teslim değiştirilemez."
                 : "Teslim süresi doldu.";
             return BadRequest(new { basarili = false, mesaj = neden });
@@ -135,60 +135,60 @@ public class OgrenciController : Controller
 
         if (model.Dosya is null || model.Dosya.Length == 0)
             return BadRequest(new { basarili = false, mesaj = "Lütfen bir dosya seçin." });
-        if (!_dosya.UzantiGecerli(model.Dosya.FileName, odev.IzinliUzantilar))
-            return BadRequest(new { basarili = false, mesaj = $"Bu dosya türü kabul edilmiyor. İzin verilenler: {odev.IzinliUzantilar}" });
-        if (model.Dosya.Length > odev.MaksDosyaBoyutuMB * 1024L * 1024)
-            return BadRequest(new { basarili = false, mesaj = $"Dosya en fazla {odev.MaksDosyaBoyutuMB} MB olabilir." });
+        if (!_dosya.UzantiGecerli(model.Dosya.FileName, odev.AllowedExtensions))
+            return BadRequest(new { basarili = false, mesaj = $"Bu dosya türü kabul edilmiyor. İzin verilenler: {odev.AllowedExtensions}" });
+        if (model.Dosya.Length > odev.MaxFileSizeMB * 1024L * 1024)
+            return BadRequest(new { basarili = false, mesaj = $"Dosya en fazla {odev.MaxFileSizeMB} MB olabilir." });
 
         var yeniYol = await _dosya.KaydetAsync(model.Dosya, TeslimKlasoru);
         var simdi = DateTime.Now;
         var orijinalAd = Path.GetFileName(model.Dosya.FileName);
         if (orijinalAd.Length > 260) orijinalAd = orijinalAd[^260..];
 
-        var teslim = item.Teslim is null ? null : await _uow.Teslimler.GetByIdAsync(item.Teslim.Id);
+        var teslim = item.Teslim is null ? null : await _uow.Submissions.GetByIdAsync(item.Teslim.Id);
         // İadeden sonra yüklenen dosya "geç" sayılmaz: gecikme bilgisi ilk teslimdeki gibi kalır
-        var iadeSonrasi = teslim?.Durum == TeslimDurumu.IadeEdildi;
+        var iadeSonrasi = teslim?.Status == SubmissionStatus.Returned;
         if (teslim is null)
         {
-            teslim = new Teslim { OdevId = odev.Id, OgrenciId = OgrenciId };
-            await _uow.Teslimler.AddAsync(teslim);
+            teslim = new Submission { AssignmentId = odev.Id, StudentId = OgrenciId };
+            await _uow.Submissions.AddAsync(teslim);
         }
         else
         {
-            _dosya.Sil(teslim.DosyaYolu); // eski dosyayı değiştir
+            _dosya.Sil(teslim.FilePath); // eski dosyayı değiştir
         }
 
-        teslim.DosyaYolu = yeniYol;
-        teslim.OrijinalDosyaAdi = orijinalAd;
-        teslim.OgrenciNotu = string.IsNullOrWhiteSpace(model.OgrenciNotu) ? null : model.OgrenciNotu.Trim();
-        teslim.TeslimTarihi = simdi;
+        teslim.FilePath = yeniYol;
+        teslim.OriginalFileName = orijinalAd;
+        teslim.StudentNote = string.IsNullOrWhiteSpace(model.OgrenciNotu) ? null : model.OgrenciNotu.Trim();
+        teslim.SubmittedAt = simdi;
         if (!iadeSonrasi)
-            teslim.GecTeslimMi = simdi > odev.TeslimTarihi;
-        teslim.Durum = TeslimDurumu.Bekliyor;
+            teslim.IsLate = simdi > odev.DueDate;
+        teslim.Status = SubmissionStatus.Pending;
         await _uow.SaveAsync();
 
         return Json(new
         {
             basarili = true,
-            mesaj = teslim.GecTeslimMi ? "Ödeviniz geç teslim olarak kaydedildi." : "Ödeviniz başarıyla teslim edildi.",
-            dosyaAdi = teslim.OrijinalDosyaAdi,
-            tarih = teslim.TeslimTarihi.ToString("dd.MM.yyyy HH:mm"),
-            gec = teslim.GecTeslimMi
+            mesaj = teslim.IsLate ? "Ödeviniz geç teslim olarak kaydedildi." : "Ödeviniz başarıyla teslim edildi.",
+            dosyaAdi = teslim.OriginalFileName,
+            tarih = teslim.SubmittedAt.ToString("dd.MM.yyyy HH:mm"),
+            gec = teslim.IsLate
         });
     }
 
     public async Task<IActionResult> EkDosya(int id)
     {
         var item = await OdevGetir(id);
-        if (item?.Odev.EkDosyaYolu is null) return NotFound();
-        return DosyaDondur(item.Odev.EkDosyaYolu, $"{item.Odev.Baslik}{Path.GetExtension(item.Odev.EkDosyaYolu)}");
+        if (item?.Odev.AttachmentPath is null) return NotFound();
+        return DosyaDondur(item.Odev.AttachmentPath, $"{item.Odev.Title}{Path.GetExtension(item.Odev.AttachmentPath)}");
     }
 
     public async Task<IActionResult> TeslimIndir(int id)
     {
-        var teslim = await _uow.Teslimler.FirstOrDefaultAsync(t => t.Id == id && t.OgrenciId == OgrenciId);
+        var teslim = await _uow.Submissions.FirstOrDefaultAsync(t => t.Id == id && t.StudentId == OgrenciId);
         if (teslim is null) return NotFound();
-        return DosyaDondur(teslim.DosyaYolu, teslim.OrijinalDosyaAdi);
+        return DosyaDondur(teslim.FilePath, teslim.OriginalFileName);
     }
 
     // ---------- Yardımcılar ----------
@@ -196,13 +196,13 @@ public class OgrenciController : Controller
     /// <summary>Öğrencinin kayıtlı olduğu derse ait, yayınlanmış ödevi ve öğrencinin teslimini getirir.</summary>
     private async Task<OgrenciOdevItem?> OdevGetir(int odevId)
     {
-        var odev = await _uow.Odevler.Query()
-            .Include(o => o.Ders).ThenInclude(d => d.Ogretmen)
-            .Include(o => o.Teslimler.Where(t => t.OgrenciId == OgrenciId))
+        var odev = await _uow.Assignments.Query()
+            .Include(o => o.Course).ThenInclude(d => d.Teacher)
+            .Include(o => o.Submissions.Where(t => t.StudentId == OgrenciId))
             .FirstOrDefaultAsync(o => o.Id == odevId
-                                      && o.YayinTarihi <= DateTime.Now
-                                      && o.Ders.Kayitlar.Any(k => k.OgrenciId == OgrenciId));
-        return odev is null ? null : new OgrenciOdevItem { Odev = odev, Teslim = odev.Teslimler.FirstOrDefault() };
+                                      && o.PublishedAt <= DateTime.Now
+                                      && o.Course.Enrollments.Any(k => k.StudentId == OgrenciId));
+        return odev is null ? null : new OgrenciOdevItem { Odev = odev, Teslim = odev.Submissions.FirstOrDefault() };
     }
 
     private IActionResult DosyaDondur(string goreliYol, string indirmeAdi)

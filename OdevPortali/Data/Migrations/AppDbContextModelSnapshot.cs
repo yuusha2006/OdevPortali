@@ -22,7 +22,7 @@ namespace OdevPortali.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Ders", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.Announcement", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -30,102 +30,39 @@ namespace OdevPortali.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Aciklama")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("int")
+                        .HasColumnName("YazarId");
 
-                    b.Property<string>("Ad")
+                    b.Property<string>("Content")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Icerik");
 
-                    b.Property<bool>("AktifMi")
-                        .HasColumnType("bit");
+                    b.Property<int?>("CourseId")
+                        .HasColumnType("int")
+                        .HasColumnName("DersId");
 
-                    b.Property<string>("Kod")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturmaTarihi");
 
-                    b.Property<int>("OgretmenId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Kod")
-                        .IsUnique();
-
-                    b.HasIndex("OgretmenId");
-
-                    b.ToTable("Dersler", (string)null);
-                });
-
-            modelBuilder.Entity("OdevPortali.Models.Entities.DersKayit", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("DersId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("OgrenciId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OgrenciId");
-
-                    b.HasIndex("DersId", "OgrenciId")
-                        .IsUnique();
-
-                    b.ToTable("DersKayitlari", (string)null);
-                });
-
-            modelBuilder.Entity("OdevPortali.Models.Entities.Duyuru", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Baslik")
+                    b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<int?>("DersId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Icerik")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("YazarId")
-                        .HasColumnType("int");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Baslik");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DersId");
+                    b.HasIndex("AuthorId");
 
-                    b.HasIndex("YazarId");
+                    b.HasIndex("CourseId");
 
                     b.ToTable("Duyurular", (string)null);
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Kullanici", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.AppUser", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -133,46 +70,52 @@ namespace OdevPortali.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("AdSoyad")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<bool>("AktifMi")
-                        .HasColumnType("bit");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturmaTarihi");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
-                    b.Property<string>("OgrenciNo")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("Rol")
-                        .HasColumnType("int");
-
-                    b.Property<string>("SifreHash")
+                    b.Property<string>("FullName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("AdSoyad");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("AktifMi");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("SifreHash");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int")
+                        .HasColumnName("Rol");
+
+                    b.Property<string>("StudentNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("OgrenciNo");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.HasIndex("OgrenciNo")
+                    b.HasIndex("StudentNumber")
                         .IsUnique()
                         .HasFilter("[OgrenciNo] IS NOT NULL");
 
                     b.ToTable("Kullanicilar", (string)null);
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Odev", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.Assignment", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -180,53 +123,64 @@ namespace OdevPortali.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Aciklama")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<bool>("AllowLateSubmission")
+                        .HasColumnType("bit")
+                        .HasColumnName("GecTeslimeIzin");
 
-                    b.Property<string>("Baslik")
+                    b.Property<string>("AllowedExtensions")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("IzinliUzantilar");
 
-                    b.Property<int>("DersId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("EkDosyaYolu")
+                    b.Property<string>("AttachmentPath")
                         .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("EkDosyaYolu");
 
-                    b.Property<bool>("GecTeslimeIzin")
-                        .HasColumnType("bit");
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int")
+                        .HasColumnName("DersId");
 
-                    b.Property<string>("IzinliUzantilar")
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturmaTarihi");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Aciklama");
+
+                    b.Property<DateTime>("DueDate")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("TeslimTarihi");
+
+                    b.Property<int>("MaxFileSizeMB")
+                        .HasColumnType("int")
+                        .HasColumnName("MaksDosyaBoyutuMB");
+
+                    b.Property<int>("MaxScore")
+                        .HasColumnType("int")
+                        .HasColumnName("MaksPuan");
+
+                    b.Property<DateTime>("PublishedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("YayinTarihi");
+
+                    b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<int>("MaksDosyaBoyutuMB")
-                        .HasColumnType("int");
-
-                    b.Property<int>("MaksPuan")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime>("TeslimTarihi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime>("YayinTarihi")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Baslik");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DersId");
+                    b.HasIndex("CourseId");
 
                     b.ToTable("Odevler", (string)null);
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Teslim", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.Course", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -234,159 +188,248 @@ namespace OdevPortali.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("DosyaYolu")
+                    b.Property<string>("Code")
                         .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Kod");
 
-                    b.Property<int>("Durum")
-                        .HasColumnType("int");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturmaTarihi");
 
-                    b.Property<bool>("GecTeslimMi")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("GeriBildirim")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<DateTime?>("NotlandirmaTarihi")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("OdevId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("OgrenciId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("OgrenciNotu")
+                    b.Property<string>("Description")
                         .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("Aciklama");
 
-                    b.Property<DateTime>("OlusturmaTarihi")
-                        .HasColumnType("datetime2");
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("AktifMi");
 
-                    b.Property<string>("OrijinalDosyaAdi")
+                    b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(260)
-                        .HasColumnType("nvarchar(260)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("Ad");
 
-                    b.Property<int?>("Puan")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("TeslimTarihi")
-                        .HasColumnType("datetime2");
+                    b.Property<int>("TeacherId")
+                        .HasColumnType("int")
+                        .HasColumnName("OgretmenId");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OgrenciId");
+                    b.HasIndex("Code")
+                        .IsUnique();
 
-                    b.HasIndex("OdevId", "OgrenciId")
+                    b.HasIndex("TeacherId");
+
+                    b.ToTable("Dersler", (string)null);
+                });
+
+            modelBuilder.Entity("OdevPortali.Models.Entities.Enrollment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int")
+                        .HasColumnName("DersId");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturmaTarihi");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int")
+                        .HasColumnName("OgrenciId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("CourseId", "StudentId")
+                        .IsUnique();
+
+                    b.ToTable("DersKayitlari", (string)null);
+                });
+
+            modelBuilder.Entity("OdevPortali.Models.Entities.Submission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AssignmentId")
+                        .HasColumnType("int")
+                        .HasColumnName("OdevId");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturmaTarihi");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("GeriBildirim");
+
+                    b.Property<string>("FilePath")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("DosyaYolu");
+
+                    b.Property<DateTime?>("GradedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("NotlandirmaTarihi");
+
+                    b.Property<bool>("IsLate")
+                        .HasColumnType("bit")
+                        .HasColumnName("GecTeslimMi");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)")
+                        .HasColumnName("OrijinalDosyaAdi");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("int")
+                        .HasColumnName("Puan");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int")
+                        .HasColumnName("Durum");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int")
+                        .HasColumnName("OgrenciId");
+
+                    b.Property<string>("StudentNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("OgrenciNotu");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("TeslimTarihi");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("AssignmentId", "StudentId")
                         .IsUnique();
 
                     b.ToTable("Teslimler", (string)null);
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Ders", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.Announcement", b =>
                 {
-                    b.HasOne("OdevPortali.Models.Entities.Kullanici", "Ogretmen")
-                        .WithMany("VerdigiDersler")
-                        .HasForeignKey("OgretmenId")
+                    b.HasOne("OdevPortali.Models.Entities.AppUser", "Author")
+                        .WithMany("Announcements")
+                        .HasForeignKey("AuthorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Ogretmen");
-                });
-
-            modelBuilder.Entity("OdevPortali.Models.Entities.DersKayit", b =>
-                {
-                    b.HasOne("OdevPortali.Models.Entities.Ders", "Ders")
-                        .WithMany("Kayitlar")
-                        .HasForeignKey("DersId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("OdevPortali.Models.Entities.Kullanici", "Ogrenci")
-                        .WithMany("DersKayitlari")
-                        .HasForeignKey("OgrenciId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Ders");
-
-                    b.Navigation("Ogrenci");
-                });
-
-            modelBuilder.Entity("OdevPortali.Models.Entities.Duyuru", b =>
-                {
-                    b.HasOne("OdevPortali.Models.Entities.Ders", "Ders")
-                        .WithMany("Duyurular")
-                        .HasForeignKey("DersId")
+                    b.HasOne("OdevPortali.Models.Entities.Course", "Course")
+                        .WithMany("Announcements")
+                        .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade);
 
-                    b.HasOne("OdevPortali.Models.Entities.Kullanici", "Yazar")
-                        .WithMany("Duyurular")
-                        .HasForeignKey("YazarId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                    b.Navigation("Author");
 
-                    b.Navigation("Ders");
-
-                    b.Navigation("Yazar");
+                    b.Navigation("Course");
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Odev", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.Assignment", b =>
                 {
-                    b.HasOne("OdevPortali.Models.Entities.Ders", "Ders")
-                        .WithMany("Odevler")
-                        .HasForeignKey("DersId")
+                    b.HasOne("OdevPortali.Models.Entities.Course", "Course")
+                        .WithMany("Assignments")
+                        .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Ders");
+                    b.Navigation("Course");
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Teslim", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.Course", b =>
                 {
-                    b.HasOne("OdevPortali.Models.Entities.Odev", "Odev")
-                        .WithMany("Teslimler")
-                        .HasForeignKey("OdevId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("OdevPortali.Models.Entities.Kullanici", "Ogrenci")
-                        .WithMany("Teslimler")
-                        .HasForeignKey("OgrenciId")
+                    b.HasOne("OdevPortali.Models.Entities.AppUser", "Teacher")
+                        .WithMany("TaughtCourses")
+                        .HasForeignKey("TeacherId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Odev");
-
-                    b.Navigation("Ogrenci");
+                    b.Navigation("Teacher");
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Ders", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.Enrollment", b =>
                 {
-                    b.Navigation("Duyurular");
+                    b.HasOne("OdevPortali.Models.Entities.Course", "Course")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.Navigation("Kayitlar");
+                    b.HasOne("OdevPortali.Models.Entities.AppUser", "Student")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
-                    b.Navigation("Odevler");
+                    b.Navigation("Course");
+
+                    b.Navigation("Student");
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Kullanici", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.Submission", b =>
                 {
-                    b.Navigation("DersKayitlari");
+                    b.HasOne("OdevPortali.Models.Entities.Assignment", "Assignment")
+                        .WithMany("Submissions")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.Navigation("Duyurular");
+                    b.HasOne("OdevPortali.Models.Entities.AppUser", "Student")
+                        .WithMany("Submissions")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
-                    b.Navigation("Teslimler");
+                    b.Navigation("Assignment");
 
-                    b.Navigation("VerdigiDersler");
+                    b.Navigation("Student");
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Odev", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.AppUser", b =>
                 {
-                    b.Navigation("Teslimler");
+                    b.Navigation("Announcements");
+
+                    b.Navigation("Enrollments");
+
+                    b.Navigation("Submissions");
+
+                    b.Navigation("TaughtCourses");
+                });
+
+            modelBuilder.Entity("OdevPortali.Models.Entities.Assignment", b =>
+                {
+                    b.Navigation("Submissions");
+                });
+
+            modelBuilder.Entity("OdevPortali.Models.Entities.Course", b =>
+                {
+                    b.Navigation("Announcements");
+
+                    b.Navigation("Assignments");
+
+                    b.Navigation("Enrollments");
                 });
 #pragma warning restore 612, 618
         }

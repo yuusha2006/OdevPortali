@@ -1,15 +1,15 @@
 namespace OdevPortali.Models.Entities;
 
-public enum Rol
+public enum Role
 {
     Admin = 1,
-    Ogretmen = 2,
-    Ogrenci = 3
+    Teacher = 2,
+    Student = 3
 }
 
-public enum TeslimDurumu
+public enum SubmissionStatus
 {
-    Bekliyor = 1,
-    Notlandirildi = 2,
-    IadeEdildi = 3
+    Pending = 1,
+    Graded = 2,
+    Returned = 3
 }

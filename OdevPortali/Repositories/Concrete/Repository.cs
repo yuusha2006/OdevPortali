@@ -20,23 +20,23 @@ public class Repository<T> : IRepository<T> where T : BaseEntity
 
     public async Task<T?> GetByIdAsync(int id) => await _dbSet.FindAsync(id);
 
-    public async Task<List<T>> GetAllAsync(Expression<Func<T, bool>>? filtre = null) =>
-        filtre is null ? await _dbSet.ToListAsync() : await _dbSet.Where(filtre).ToListAsync();
+    public async Task<List<T>> GetAllAsync(Expression<Func<T, bool>>? filter = null) =>
+        filter is null ? await _dbSet.ToListAsync() : await _dbSet.Where(filter).ToListAsync();
 
-    public async Task<T?> FirstOrDefaultAsync(Expression<Func<T, bool>> filtre) =>
-        await _dbSet.FirstOrDefaultAsync(filtre);
+    public async Task<T?> FirstOrDefaultAsync(Expression<Func<T, bool>> filter) =>
+        await _dbSet.FirstOrDefaultAsync(filter);
 
-    public async Task<bool> AnyAsync(Expression<Func<T, bool>> filtre) => await _dbSet.AnyAsync(filtre);
+    public async Task<bool> AnyAsync(Expression<Func<T, bool>> filter) => await _dbSet.AnyAsync(filter);
 
-    public async Task<int> CountAsync(Expression<Func<T, bool>>? filtre = null) =>
-        filtre is null ? await _dbSet.CountAsync() : await _dbSet.CountAsync(filtre);
+    public async Task<int> CountAsync(Expression<Func<T, bool>>? filter = null) =>
+        filter is null ? await _dbSet.CountAsync() : await _dbSet.CountAsync(filter);
 
     public IQueryable<T> Query() => _dbSet.AsQueryable();
 
-    public Task<SayfaliListe<T>> SayfalaAsync(int sayfa, int sayfaBoyutu, Func<IQueryable<T>, IQueryable<T>>? sorgu = null)
+    public Task<PagedList<T>> GetPagedAsync(int page, int pageSize, Func<IQueryable<T>, IQueryable<T>>? query = null)
     {
-        var q = sorgu is null ? _dbSet.OrderBy(x => x.Id) : sorgu(_dbSet);
-        return q.SayfalaAsync(sayfa, sayfaBoyutu);
+        var q = query is null ? _dbSet.OrderBy(x => x.Id) : query(_dbSet);
+        return q.ToPagedListAsync(page, pageSize);
     }
 
     public async Task AddAsync(T entity) => await _dbSet.AddAsync(entity);

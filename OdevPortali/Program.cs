@@ -18,10 +18,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // ---------- Repository + Unit of Work ----------
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
-builder.Services.AddScoped<IKullaniciRepository, KullaniciRepository>();
-builder.Services.AddScoped<IDersRepository, DersRepository>();
-builder.Services.AddScoped<IOdevRepository, OdevRepository>();
-builder.Services.AddScoped<ITeslimRepository, TeslimRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<ICourseRepository, CourseRepository>();
+builder.Services.AddScoped<IAssignmentRepository, AssignmentRepository>();
+builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // Dosya yükleme servisi
@@ -31,7 +31,7 @@ builder.Services.AddSingleton<IDosyaService, DosyaService>();
 builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 
 // Şifre hash'leme (Identity'nin PBKDF2 hasher'ı, Identity altyapısı olmadan)
-builder.Services.AddScoped<IPasswordHasher<Kullanici>, PasswordHasher<Kullanici>>();
+builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 
 // ---------- Cookie tabanlı kimlik doğrulama ----------
 builder.Services
@@ -52,9 +52,9 @@ builder.Services
 // ---------- Yetkilendirme politikaları ----------
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("AdminPolicy", p => p.RequireRole(nameof(Rol.Admin)));
-    options.AddPolicy("PanelPolicy", p => p.RequireRole(nameof(Rol.Admin), nameof(Rol.Ogretmen)));
-    options.AddPolicy("OgrenciPolicy", p => p.RequireRole(nameof(Rol.Ogrenci)));
+    options.AddPolicy("AdminPolicy", p => p.RequireRole(nameof(Role.Admin)));
+    options.AddPolicy("PanelPolicy", p => p.RequireRole(nameof(Role.Admin), nameof(Role.Teacher)));
+    options.AddPolicy("OgrenciPolicy", p => p.RequireRole(nameof(Role.Student)));
 });
 
 var app = builder.Build();
