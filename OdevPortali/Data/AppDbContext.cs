@@ -3,96 +3,140 @@ using OdevPortali.Models.Entities;
 
 namespace OdevPortali.Data;
 
+/// <summary>
+/// Sınıf ve özellik adları İngilizcedir; veritabanındaki tablo ve sütunlar ise Türkçe adlarıyla kalır.
+/// Eşleme aşağıda Fluent API ile yapılır (ToTable / HasColumnName). Böylece ad değişikliği için
+/// migration gerekmez ve mevcut veri korunur.
+/// </summary>
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
-    public DbSet<Kullanici> Kullanicilar => Set<Kullanici>();
-    public DbSet<Ders> Dersler => Set<Ders>();
-    public DbSet<DersKayit> DersKayitlari => Set<DersKayit>();
-    public DbSet<Odev> Odevler => Set<Odev>();
-    public DbSet<Teslim> Teslimler => Set<Teslim>();
-    public DbSet<Duyuru> Duyurular => Set<Duyuru>();
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<Enrollment> Enrollments => Set<Enrollment>();
+    public DbSet<Assignment> Assignments => Set<Assignment>();
+    public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        // ---------- Kullanici ----------
-        modelBuilder.Entity<Kullanici>(e =>
+        // ---------- AppUser (Kullanicilar) ----------
+        modelBuilder.Entity<AppUser>(e =>
         {
             e.ToTable("Kullanicilar");
+            e.Property(x => x.FullName).HasColumnName("AdSoyad");
+            e.Property(x => x.PasswordHash).HasColumnName("SifreHash");
+            e.Property(x => x.Role).HasColumnName("Rol").HasConversion<int>();
+            e.Property(x => x.StudentNumber).HasColumnName("OgrenciNo");
+            e.Property(x => x.IsActive).HasColumnName("AktifMi");
             e.HasIndex(x => x.Email).IsUnique();
-            e.HasIndex(x => x.OgrenciNo).IsUnique().HasFilter("[OgrenciNo] IS NOT NULL");
-            e.Property(x => x.Rol).HasConversion<int>();
+            e.HasIndex(x => x.StudentNumber).IsUnique().HasFilter("[OgrenciNo] IS NOT NULL");
         });
 
-        // ---------- Ders ----------
-        modelBuilder.Entity<Ders>(e =>
+        // ---------- Course (Dersler) ----------
+        modelBuilder.Entity<Course>(e =>
         {
             e.ToTable("Dersler");
-            e.HasIndex(x => x.Kod).IsUnique();
-            e.HasOne(x => x.Ogretmen)
-             .WithMany(k => k.VerdigiDersler)
-             .HasForeignKey(x => x.OgretmenId)
+            e.Property(x => x.Code).HasColumnName("Kod");
+            e.Property(x => x.Name).HasColumnName("Ad");
+            e.Property(x => x.Description).HasColumnName("Aciklama");
+            e.Property(x => x.IsActive).HasColumnName("AktifMi");
+            e.Property(x => x.TeacherId).HasColumnName("OgretmenId");
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasOne(x => x.Teacher)
+             .WithMany(u => u.TaughtCourses)
+             .HasForeignKey(x => x.TeacherId)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- DersKayit (çoka-çok) ----------
-        modelBuilder.Entity<DersKayit>(e =>
+        // ---------- Enrollment (DersKayitlari, çoka-çok) ----------
+        modelBuilder.Entity<Enrollment>(e =>
         {
             e.ToTable("DersKayitlari");
-            e.HasIndex(x => new { x.DersId, x.OgrenciId }).IsUnique();
-            e.HasOne(x => x.Ders)
-             .WithMany(d => d.Kayitlar)
-             .HasForeignKey(x => x.DersId)
+            e.Property(x => x.CourseId).HasColumnName("DersId");
+            e.Property(x => x.StudentId).HasColumnName("OgrenciId");
+            e.HasIndex(x => new { x.CourseId, x.StudentId }).IsUnique();
+            e.HasOne(x => x.Course)
+             .WithMany(c => c.Enrollments)
+             .HasForeignKey(x => x.CourseId)
              .OnDelete(DeleteBehavior.Cascade);
-            e.HasOne(x => x.Ogrenci)
-             .WithMany(k => k.DersKayitlari)
-             .HasForeignKey(x => x.OgrenciId)
+            e.HasOne(x => x.Student)
+             .WithMany(u => u.Enrollments)
+             .HasForeignKey(x => x.StudentId)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- Odev ----------
-        modelBuilder.Entity<Odev>(e =>
+        // ---------- Assignment (Odevler) ----------
+        modelBuilder.Entity<Assignment>(e =>
         {
             e.ToTable("Odevler");
-            e.Ignore(x => x.SuresiDolduMu);
-            e.HasOne(x => x.Ders)
-             .WithMany(d => d.Odevler)
-             .HasForeignKey(x => x.DersId)
+            e.Property(x => x.Title).HasColumnName("Baslik");
+            e.Property(x => x.Description).HasColumnName("Aciklama");
+            e.Property(x => x.AttachmentPath).HasColumnName("EkDosyaYolu");
+            e.Property(x => x.PublishedAt).HasColumnName("YayinTarihi");
+            e.Property(x => x.DueDate).HasColumnName("TeslimTarihi");
+            e.Property(x => x.MaxScore).HasColumnName("MaksPuan");
+            e.Property(x => x.AllowLateSubmission).HasColumnName("GecTeslimeIzin");
+            e.Property(x => x.AllowedExtensions).HasColumnName("IzinliUzantilar");
+            e.Property(x => x.MaxFileSizeMB).HasColumnName("MaksDosyaBoyutuMB");
+            e.Property(x => x.CourseId).HasColumnName("DersId");
+            e.Ignore(x => x.IsOverdue);
+            e.HasOne(x => x.Course)
+             .WithMany(c => c.Assignments)
+             .HasForeignKey(x => x.CourseId)
              .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // ---------- Teslim ----------
-        modelBuilder.Entity<Teslim>(e =>
+        // ---------- Submission (Teslimler) ----------
+        modelBuilder.Entity<Submission>(e =>
         {
             e.ToTable("Teslimler");
+            e.Property(x => x.AssignmentId).HasColumnName("OdevId");
+            e.Property(x => x.StudentId).HasColumnName("OgrenciId");
+            e.Property(x => x.FilePath).HasColumnName("DosyaYolu");
+            e.Property(x => x.OriginalFileName).HasColumnName("OrijinalDosyaAdi");
+            e.Property(x => x.StudentNote).HasColumnName("OgrenciNotu");
+            e.Property(x => x.SubmittedAt).HasColumnName("TeslimTarihi");
+            e.Property(x => x.IsLate).HasColumnName("GecTeslimMi");
+            e.Property(x => x.Score).HasColumnName("Puan");
+            e.Property(x => x.Feedback).HasColumnName("GeriBildirim");
+            e.Property(x => x.GradedAt).HasColumnName("NotlandirmaTarihi");
+            e.Property(x => x.Status).HasColumnName("Durum").HasConversion<int>();
             // Bir öğrenci bir ödeve yalnızca bir teslim kaydına sahip olur (yeniden yükleme = güncelleme)
-            e.HasIndex(x => new { x.OdevId, x.OgrenciId }).IsUnique();
-            e.Property(x => x.Durum).HasConversion<int>();
-            e.HasOne(x => x.Odev)
-             .WithMany(o => o.Teslimler)
-             .HasForeignKey(x => x.OdevId)
+            e.HasIndex(x => new { x.AssignmentId, x.StudentId }).IsUnique();
+            e.HasOne(x => x.Assignment)
+             .WithMany(a => a.Submissions)
+             .HasForeignKey(x => x.AssignmentId)
              .OnDelete(DeleteBehavior.Cascade);
-            e.HasOne(x => x.Ogrenci)
-             .WithMany(k => k.Teslimler)
-             .HasForeignKey(x => x.OgrenciId)
+            e.HasOne(x => x.Student)
+             .WithMany(u => u.Submissions)
+             .HasForeignKey(x => x.StudentId)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- Duyuru ----------
-        modelBuilder.Entity<Duyuru>(e =>
+        // ---------- Announcement (Duyurular) ----------
+        modelBuilder.Entity<Announcement>(e =>
         {
             e.ToTable("Duyurular");
-            e.HasOne(x => x.Ders)
-             .WithMany(d => d.Duyurular)
-             .HasForeignKey(x => x.DersId)
+            e.Property(x => x.Title).HasColumnName("Baslik");
+            e.Property(x => x.Content).HasColumnName("Icerik");
+            e.Property(x => x.CourseId).HasColumnName("DersId");
+            e.Property(x => x.AuthorId).HasColumnName("YazarId");
+            e.HasOne(x => x.Course)
+             .WithMany(c => c.Announcements)
+             .HasForeignKey(x => x.CourseId)
              .OnDelete(DeleteBehavior.Cascade);
-            e.HasOne(x => x.Yazar)
-             .WithMany(k => k.Duyurular)
-             .HasForeignKey(x => x.YazarId)
+            e.HasOne(x => x.Author)
+             .WithMany(u => u.Announcements)
+             .HasForeignKey(x => x.AuthorId)
              .OnDelete(DeleteBehavior.Restrict);
         });
+
+        // Ortak BaseEntity alanı: CreatedAt -> OlusturmaTarihi (bütün tablolarda)
+        foreach (var tip in modelBuilder.Model.GetEntityTypes().Where(t => typeof(BaseEntity).IsAssignableFrom(t.ClrType)))
+            modelBuilder.Entity(tip.ClrType).Property(nameof(BaseEntity.CreatedAt)).HasColumnName("OlusturmaTarihi");
     }
 }

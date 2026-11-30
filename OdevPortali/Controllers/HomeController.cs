@@ -18,32 +18,32 @@ public class HomeController : Controller
     public async Task<IActionResult> Index()
     {
         var model = new OgrenciAnaSayfaViewModel();
-        var ogrenciMi = User.IsInRole(nameof(Rol.Ogrenci));
+        var ogrenciMi = User.IsInRole(nameof(Role.Student));
         var id = User.GetUserId();
 
         // Genel duyurular herkese, ders duyuruları yalnızca o derse kayıtlı öğrenciye
-        model.Duyurular = await _uow.Duyurular.Query()
-            .Where(d => d.DersId == null || (ogrenciMi && d.Ders!.Kayitlar.Any(k => k.OgrenciId == id)))
-            .Include(d => d.Ders)
-            .OrderByDescending(d => d.OlusturmaTarihi)
+        model.Duyurular = await _uow.Announcements.Query()
+            .Where(d => d.CourseId == null || (ogrenciMi && d.Course!.Enrollments.Any(k => k.StudentId == id)))
+            .Include(d => d.Course)
+            .OrderByDescending(d => d.CreatedAt)
             .Take(6)
             .ToListAsync();
 
         if (ogrenciMi)
         {
-            var odevler = (await _uow.Odevler.GetOgrenciOdevleriAsync(id))
-                .Select(o => new OgrenciOdevItem { Odev = o, Teslim = o.Teslimler.FirstOrDefault() })
+            var odevler = (await _uow.Assignments.GetStudentAssignmentsAsync(id))
+                .Select(o => new OgrenciOdevItem { Odev = o, Teslim = o.Submissions.FirstOrDefault() })
                 .ToList();
 
             model.YaklasanOdevler = odevler
-                .Where(x => x.Teslim is null && !x.Odev.SuresiDolduMu)
-                .OrderBy(x => x.Odev.TeslimTarihi)
+                .Where(x => x.Teslim is null && !x.Odev.IsOverdue)
+                .OrderBy(x => x.Odev.DueDate)
                 .Take(5)
                 .ToList();
 
             model.SonNotlar = odevler
                 .Where(x => x.Durum == OgrenciOdevDurumu.Notlandirildi)
-                .OrderByDescending(x => x.Teslim!.NotlandirmaTarihi)
+                .OrderByDescending(x => x.Teslim!.GradedAt)
                 .Take(5)
                 .ToList();
         }

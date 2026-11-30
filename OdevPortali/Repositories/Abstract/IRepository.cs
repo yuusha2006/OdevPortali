@@ -8,17 +8,18 @@ namespace OdevPortali.Repositories.Abstract;
 public interface IRepository<T> where T : BaseEntity
 {
     Task<T?> GetByIdAsync(int id);
-    Task<List<T>> GetAllAsync(Expression<Func<T, bool>>? filtre = null);
-    Task<T?> FirstOrDefaultAsync(Expression<Func<T, bool>> filtre);
-    Task<bool> AnyAsync(Expression<Func<T, bool>> filtre);
-    Task<int> CountAsync(Expression<Func<T, bool>>? filtre = null);
+    Task<List<T>> GetAllAsync(Expression<Func<T, bool>>? filter = null);
+    Task<T?> FirstOrDefaultAsync(Expression<Func<T, bool>> filter);
+    Task<bool> AnyAsync(Expression<Func<T, bool>> filter);
+    Task<int> CountAsync(Expression<Func<T, bool>>? filter = null);
     IQueryable<T> Query();
 
     /// <summary>
-    /// Kayıtları sayfa sayfa getirir. <paramref name="sorgu"/> ile filtre, Include ve sıralama eklenir;
+    /// Kayıtları sayfa sayfa getirir. <paramref name="query"/> ile filtre, Include ve sıralama eklenir;
     /// verilmezse Id'ye göre sıralanır.
     /// </summary>
-    Task<SayfaliListe<T>> SayfalaAsync(int sayfa, int sayfaBoyutu, Func<IQueryable<T>, IQueryable<T>>? sorgu = null);
+    Task<PagedList<T>> GetPagedAsync(int page, int pageSize, Func<IQueryable<T>, IQueryable<T>>? query = null);
+
     Task AddAsync(T entity);
     void Update(T entity);
     void Remove(T entity);

@@ -31,12 +31,12 @@ else
             <div class="col-md-6 col-xl-4">
                 <article class="card h-100">
                     <div class="card-body p-4">
-                        <span class="ders-kodu">@d.Ders.Kod</span>
-                        <h2 class="h5 mt-2 mb-1">@d.Ders.Ad</h2>
-                        <p class="small text-secondary mb-3">@d.Ders.Ogretmen.AdSoyad</p>
-                        @if (!string.IsNullOrEmpty(d.Ders.Aciklama))
+                        <span class="ders-kodu">@d.Ders.Code</span>
+                        <h2 class="h5 mt-2 mb-1">@d.Ders.Name</h2>
+                        <p class="small text-secondary mb-3">@d.Ders.Teacher.FullName</p>
+                        @if (!string.IsNullOrEmpty(d.Ders.Description))
                         {
-                            <p class="small mb-3">@d.Ders.Aciklama</p>
+                            <p class="small mb-3">@d.Ders.Description</p>
                         }
                         <div class="d-flex justify-content-between small mb-1">
                             <span class="text-secondary">Teslim ettiğin ödevler</span>

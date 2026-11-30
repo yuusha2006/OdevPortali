@@ -8,21 +8,21 @@ public class UnitOfWork : IUnitOfWork
 {
     private readonly AppDbContext _context;
 
-    private IKullaniciRepository? _kullanicilar;
-    private IDersRepository? _dersler;
-    private IOdevRepository? _odevler;
-    private ITeslimRepository? _teslimler;
-    private IRepository<DersKayit>? _dersKayitlari;
-    private IRepository<Duyuru>? _duyurular;
+    private IUserRepository? _users;
+    private ICourseRepository? _courses;
+    private IAssignmentRepository? _assignments;
+    private ISubmissionRepository? _submissions;
+    private IRepository<Enrollment>? _enrollments;
+    private IRepository<Announcement>? _announcements;
 
     public UnitOfWork(AppDbContext context) => _context = context;
 
-    public IKullaniciRepository Kullanicilar => _kullanicilar ??= new KullaniciRepository(_context);
-    public IDersRepository Dersler => _dersler ??= new DersRepository(_context);
-    public IOdevRepository Odevler => _odevler ??= new OdevRepository(_context);
-    public ITeslimRepository Teslimler => _teslimler ??= new TeslimRepository(_context);
-    public IRepository<DersKayit> DersKayitlari => _dersKayitlari ??= new Repository<DersKayit>(_context);
-    public IRepository<Duyuru> Duyurular => _duyurular ??= new Repository<Duyuru>(_context);
+    public IUserRepository Users => _users ??= new UserRepository(_context);
+    public ICourseRepository Courses => _courses ??= new CourseRepository(_context);
+    public IAssignmentRepository Assignments => _assignments ??= new AssignmentRepository(_context);
+    public ISubmissionRepository Submissions => _submissions ??= new SubmissionRepository(_context);
+    public IRepository<Enrollment> Enrollments => _enrollments ??= new Repository<Enrollment>(_context);
+    public IRepository<Announcement> Announcements => _announcements ??= new Repository<Announcement>(_context);
 
     public async Task<int> SaveAsync() => await _context.SaveChangesAsync();
 }

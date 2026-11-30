@@ -35,7 +35,7 @@
                         <li class="nav-item">
                             <a class="nav-link @Aktif("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">Ana sayfa</a>
                         </li>
-                        @if (User.IsInRole("Ogrenci"))
+                        @if (User.IsInRole("Student"))
                         {
                             <li class="nav-item"><a class="nav-link @Aktif("Ogrenci", "Odevler")@Aktif("Ogrenci", "Odev")" asp-area="" asp-controller="Ogrenci" asp-action="Odevler">Ödevlerim</a></li>
                             <li class="nav-item"><a class="nav-link @Aktif("Ogrenci", "Derslerim")" asp-area="" asp-controller="Ogrenci" asp-action="Derslerim">Derslerim</a></li>
@@ -45,7 +45,7 @@
                     <ul class="navbar-nav align-items-lg-center gap-lg-2">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            @if (User.IsInRole("Admin") || User.IsInRole("Ogretmen"))
+                            @if (User.IsInRole("Admin") || User.IsInRole("Teacher"))
                             {
                                 <li class="nav-item">
                                     <a class="nav-link" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">

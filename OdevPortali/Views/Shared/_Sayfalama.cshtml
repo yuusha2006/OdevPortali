@@ -1,4 +1,4 @@
-@model ISayfaBilgisi
+@model IPageInfo
 @using Microsoft.AspNetCore.Routing
 @*
     Ortak sayfalama çubuğu. Linkler, geçerli controller'ın Index action'ına mevcut filtreleri (query string)
@@ -16,28 +16,28 @@
     }
 
     // En fazla 5 sayfa numarası göster, geçerli sayfayı ortada tut
-    var bas = Math.Max(1, Math.Min(Model.Sayfa - 2, Model.ToplamSayfa - 4));
-    var son = Math.Min(Model.ToplamSayfa, bas + 4);
-    var ilkKayit = Model.ToplamKayit == 0 ? 0 : (Model.Sayfa - 1) * Model.SayfaBoyutu + 1;
-    var sonKayit = Math.Min(Model.Sayfa * Model.SayfaBoyutu, Model.ToplamKayit);
+    var bas = Math.Max(1, Math.Min(Model.Page - 2, Model.TotalPages - 4));
+    var son = Math.Min(Model.TotalPages, bas + 4);
+    var ilkKayit = Model.TotalCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+    var sonKayit = Math.Min(Model.Page * Model.PageSize, Model.TotalCount);
 }
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-top">
-    <span class="small text-secondary">@(Model.ToplamKayit == 0 ? "Kayıt yok" : $"{Model.ToplamKayit} kayıttan {ilkKayit}-{sonKayit} arası")</span>
-    @if (Model.ToplamSayfa > 1)
+    <span class="small text-secondary">@(Model.TotalCount == 0 ? "Kayıt yok" : $"{Model.TotalCount} kayıttan {ilkKayit}-{sonKayit} arası")</span>
+    @if (Model.TotalPages > 1)
     {
         <nav aria-label="Sayfalar">
             <ul class="pagination pagination-sm mb-0">
-                <li class="page-item @(Model.OncekiVar ? "" : "disabled")">
-                    <a class="page-link" href="@Link(Model.Sayfa - 1)" data-sayfa="@(Model.Sayfa - 1)" aria-label="Önceki sayfa">&lsaquo;</a>
+                <li class="page-item @(Model.HasPrevious ? "" : "disabled")">
+                    <a class="page-link" href="@Link(Model.Page - 1)" data-sayfa="@(Model.Page - 1)" aria-label="Önceki sayfa">&lsaquo;</a>
                 </li>
                 @for (var i = bas; i <= son; i++)
                 {
-                    <li class="page-item @(i == Model.Sayfa ? "active" : "")">
-                        <a class="page-link" href="@Link(i)" data-sayfa="@i" @(i == Model.Sayfa ? "aria-current=page" : "")>@i</a>
+                    <li class="page-item @(i == Model.Page ? "active" : "")">
+                        <a class="page-link" href="@Link(i)" data-sayfa="@i" @(i == Model.Page ? "aria-current=page" : "")>@i</a>
                     </li>
                 }
-                <li class="page-item @(Model.SonrakiVar ? "" : "disabled")">
-                    <a class="page-link" href="@Link(Model.Sayfa + 1)" data-sayfa="@(Model.Sayfa + 1)" aria-label="Sonraki sayfa">&rsaquo;</a>
+                <li class="page-item @(Model.HasNext ? "" : "disabled")">
+                    <a class="page-link" href="@Link(Model.Page + 1)" data-sayfa="@(Model.Page + 1)" aria-label="Sonraki sayfa">&rsaquo;</a>
                 </li>
             </ul>
         </nav>

@@ -16,11 +16,11 @@ public class DuyuruController : AdminBaseController
     public async Task<IActionResult> Index()
     {
         // Öğretmen: kendi derslerinin duyuruları. Admin: hepsi.
-        var duyurular = await _uow.Duyurular.Query()
-            .Where(d => AdminMi || (d.Ders != null && d.Ders.OgretmenId == AktifKullaniciId))
-            .Include(d => d.Ders)
-            .Include(d => d.Yazar)
-            .OrderByDescending(d => d.OlusturmaTarihi)
+        var duyurular = await _uow.Announcements.Query()
+            .Where(d => AdminMi || (d.Course != null && d.Course.TeacherId == AktifKullaniciId))
+            .Include(d => d.Course)
+            .Include(d => d.Author)
+            .OrderByDescending(d => d.CreatedAt)
             .ToListAsync();
         ViewData["Title"] = "Duyurular";
         return View(duyurular);
@@ -44,12 +44,12 @@ public class DuyuruController : AdminBaseController
             return View("Form", model);
         }
 
-        await _uow.Duyurular.AddAsync(new Duyuru
+        await _uow.Announcements.AddAsync(new Announcement
         {
-            Baslik = model.Baslik.Trim(),
-            Icerik = model.Icerik,
-            DersId = model.DersId,
-            YazarId = AktifKullaniciId
+            Title = model.Baslik.Trim(),
+            Content = model.Icerik,
+            CourseId = model.DersId,
+            AuthorId = AktifKullaniciId
         });
         await _uow.SaveAsync();
         Basari("Duyuru yayınlandı.");
@@ -64,7 +64,7 @@ public class DuyuruController : AdminBaseController
 
         var model = new DuyuruFormViewModel
         {
-            Id = duyuru.Id, Baslik = duyuru.Baslik, Icerik = duyuru.Icerik, DersId = duyuru.DersId,
+            Id = duyuru.Id, Baslik = duyuru.Title, Icerik = duyuru.Content, DersId = duyuru.CourseId,
             Dersler = await DersSecenekleri()
         };
         ViewData["Title"] = "Duyuruyu Düzenle";
@@ -87,9 +87,9 @@ public class DuyuruController : AdminBaseController
             return View("Form", model);
         }
 
-        duyuru.Baslik = model.Baslik.Trim();
-        duyuru.Icerik = model.Icerik;
-        duyuru.DersId = model.DersId;
+        duyuru.Title = model.Baslik.Trim();
+        duyuru.Content = model.Icerik;
+        duyuru.CourseId = model.DersId;
         await _uow.SaveAsync();
         Basari("Duyuru güncellendi.");
         return RedirectToAction(nameof(Index));
@@ -102,7 +102,7 @@ public class DuyuruController : AdminBaseController
         if (duyuru is null) return NotFound();
         if (!YetkiliMi(duyuru)) return Forbid();
 
-        _uow.Duyurular.Remove(duyuru);
+        _uow.Announcements.Remove(duyuru);
         await _uow.SaveAsync();
         Basari("Duyuru silindi.");
         return RedirectToAction(nameof(Index));
@@ -110,10 +110,10 @@ public class DuyuruController : AdminBaseController
 
     // ---------- Yardımcılar ----------
 
-    private Task<Duyuru?> Getir(int id) =>
-        _uow.Duyurular.Query().Include(d => d.Ders).FirstOrDefaultAsync(d => d.Id == id);
+    private Task<Announcement?> Getir(int id) =>
+        _uow.Announcements.Query().Include(d => d.Course).FirstOrDefaultAsync(d => d.Id == id);
 
-    private bool YetkiliMi(Duyuru d) => AdminMi || (d.Ders is not null && d.Ders.OgretmenId == AktifKullaniciId);
+    private bool YetkiliMi(Announcement d) => AdminMi || (d.Course is not null && d.Course.TeacherId == AktifKullaniciId);
 
     private async Task Dogrula(DuyuruFormViewModel model)
     {
@@ -123,14 +123,14 @@ public class DuyuruController : AdminBaseController
             if (!AdminMi) ModelState.AddModelError(nameof(model.DersId), "Bir ders seçiniz.");
             return;
         }
-        if (!await _uow.Dersler.AnyAsync(d => d.Id == model.DersId && (AdminMi || d.OgretmenId == AktifKullaniciId)))
+        if (!await _uow.Courses.AnyAsync(d => d.Id == model.DersId && (AdminMi || d.TeacherId == AktifKullaniciId)))
             ModelState.AddModelError(nameof(model.DersId), "Geçerli bir ders seçiniz.");
     }
 
     private async Task<List<SelectListItem>> DersSecenekleri() =>
-        await _uow.Dersler.Query()
-            .Where(d => AdminMi || d.OgretmenId == AktifKullaniciId)
-            .OrderBy(d => d.Kod)
-            .Select(d => new SelectListItem($"{d.Kod} - {d.Ad}", d.Id.ToString()))
+        await _uow.Courses.Query()
+            .Where(d => AdminMi || d.TeacherId == AktifKullaniciId)
+            .OrderBy(d => d.Code)
+            .Select(d => new SelectListItem($"{d.Code} - {d.Name}", d.Id.ToString()))
             .ToListAsync();
 }

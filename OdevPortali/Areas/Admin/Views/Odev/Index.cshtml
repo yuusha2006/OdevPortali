@@ -1,4 +1,4 @@
-@model SayfaliListe<Odev>
+@model PagedList<Assignment>
 @{
     var dersler = (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Dersler;
 }
@@ -25,20 +25,20 @@
                 }
                 @foreach (var o in Model)
                 {
-                    var bekleyen = o.Teslimler.Count(t => t.Durum == TeslimDurumu.Bekliyor);
+                    var bekleyen = o.Submissions.Count(t => t.Status == SubmissionStatus.Pending);
                     <tr>
                         <td>
-                            <div class="fw-semibold">@o.Baslik</div>
-                            <div class="small text-muted">Maks. @o.MaksPuan puan · @o.IzinliUzantilar</div>
+                            <div class="fw-semibold">@o.Title</div>
+                            <div class="small text-muted">Maks. @o.MaxScore puan · @o.AllowedExtensions</div>
                         </td>
-                        <td class="small">@o.Ders.Kod</td>
-                        <td class="small">@o.TeslimTarihi.ToString("dd MMM yyyy, HH:mm")</td>
+                        <td class="small">@o.Course.Code</td>
+                        <td class="small">@o.DueDate.ToString("dd MMM yyyy, HH:mm")</td>
                         <td class="text-center">
-                            @o.Teslimler.Count
+                            @o.Submissions.Count
                             @if (bekleyen > 0) { <span class="badge text-bg-warning ms-1" title="Notlandırılmayı bekleyen">@bekleyen</span> }
                         </td>
                         <td>
-                            @if (o.SuresiDolduMu) { <span class="badge text-bg-secondary">Süresi doldu</span> }
+                            @if (o.IsOverdue) { <span class="badge text-bg-secondary">Süresi doldu</span> }
                             else { <span class="badge text-bg-success">Açık</span> }
                         </td>
                         <td class="text-end text-nowrap">
@@ -47,7 +47,7 @@
                             </a>
                             <a asp-action="Edit" asp-route-id="@o.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle"><i class="bi bi-pencil"></i></a>
                             <form asp-action="Delete" asp-route-id="@o.Id" method="post" class="d-inline"
-                                  data-onay="'@o.Baslik' ödevi ve tüm teslimleri silinsin mi?">
+                                  data-onay="'@o.Title' ödevi ve tüm teslimleri silinsin mi?">
                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil"><i class="bi bi-trash"></i></button>
                             </form>
                         </td>

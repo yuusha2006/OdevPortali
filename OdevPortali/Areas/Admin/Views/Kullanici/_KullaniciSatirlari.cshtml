@@ -1,8 +1,8 @@
-@model List<Kullanici>
+@model List<AppUser>
 @{
     var benimId = User.GetUserId();
-    string RolAdi(Rol r) => r switch { Rol.Admin => "Admin", Rol.Ogretmen => "Öğretmen", _ => "Öğrenci" };
-    string RolRenk(Rol r) => r switch { Rol.Admin => "dark", Rol.Ogretmen => "primary", _ => "light border" };
+    string RolAdi(Role r) => r switch { Role.Admin => "Admin", Role.Teacher => "Öğretmen", _ => "Öğrenci" };
+    string RolRenk(Role r) => r switch { Role.Admin => "dark", Role.Teacher => "primary", _ => "light border" };
 }
 @if (!Model.Any())
 {
@@ -11,14 +11,14 @@
 @foreach (var k in Model)
 {
     <tr>
-        <td>@k.AdSoyad</td>
+        <td>@k.FullName</td>
         <td class="small">@k.Email</td>
-        <td><span class="badge text-bg-@RolRenk(k.Rol)">@RolAdi(k.Rol)</span></td>
-        <td class="small">@k.OgrenciNo</td>
+        <td><span class="badge text-bg-@RolRenk(k.Role)">@RolAdi(k.Role)</span></td>
+        <td class="small">@k.StudentNumber</td>
         <td>
             <div class="form-check form-switch mb-0">
                 <input class="form-check-input aktiflik" type="checkbox" role="switch" data-id="@k.Id"
-                       aria-label="@k.AdSoyad aktif" @(k.AktifMi ? "checked" : "") @(k.Id == benimId ? "disabled" : "") />
+                       aria-label="@k.FullName aktif" @(k.IsActive ? "checked" : "") @(k.Id == benimId ? "disabled" : "") />
             </div>
         </td>
         <td class="text-end">

@@ -15,7 +15,7 @@ namespace OdevPortali.Areas.Admin.Controllers;
 public abstract class AdminBaseController : Controller
 {
     protected int AktifKullaniciId => User.GetUserId();
-    protected bool AdminMi => User.IsInRole(nameof(Rol.Admin));
+    protected bool AdminMi => User.IsInRole(nameof(Role.Admin));
 
     /// <summary>Öğretmen ise yalnızca kendi verilerini görsün diye filtre id'si döner; Admin için null.</summary>
     protected int? OgretmenFiltresi => AdminMi ? null : AktifKullaniciId;

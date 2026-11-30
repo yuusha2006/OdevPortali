@@ -46,8 +46,8 @@ else
         <section class="card mb-4" aria-labelledby="ders-@d.Ders.Id">
             <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
                 <div>
-                    <span class="ders-kodu">@d.Ders.Kod</span>
-                    <h2 class="h5 d-inline ms-2 mb-0" id="ders-@d.Ders.Id">@d.Ders.Ad</h2>
+                    <span class="ders-kodu">@d.Ders.Code</span>
+                    <h2 class="h5 d-inline ms-2 mb-0" id="ders-@d.Ders.Id">@d.Ders.Name</h2>
                 </div>
                 <div class="text-end">
                     @if (d.ToplamMaks > 0)
@@ -70,14 +70,14 @@ else
                         @foreach (var x in d.Odevler)
                         {
                             <tr>
-                                <td><a asp-action="Odev" asp-route-id="@x.Odev.Id">@x.Odev.Baslik</a></td>
-                                <td class="small text-nowrap">@x.Odev.TeslimTarihi.ToString("dd MMM yyyy")</td>
+                                <td><a asp-action="Odev" asp-route-id="@x.Odev.Id">@x.Odev.Title</a></td>
+                                <td class="small text-nowrap">@x.Odev.DueDate.ToString("dd MMM yyyy")</td>
                                 <td class="text-nowrap"><partial name="_OdevDurumRozeti" model="x" /></td>
                                 <td class="small text-secondary" style="max-width: 40ch">
-                                    @if (!string.IsNullOrEmpty(x.Teslim?.GeriBildirim)
+                                    @if (!string.IsNullOrEmpty(x.Teslim?.Feedback)
                                          && x.Durum is OgrenciOdevDurumu.Notlandirildi or OgrenciOdevDurumu.IadeEdildi)
                                     {
-                                        @x.Teslim.GeriBildirim
+                                        @x.Teslim.Feedback
                                     }
                                 </td>
                             </tr>

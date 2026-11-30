@@ -2,25 +2,25 @@
 @{
     var o = Model.Odev;
     var t = Model.Teslim;
-    ViewData["Title"] = o.Baslik;
+    ViewData["Title"] = o.Title;
 }
 <nav aria-label="breadcrumb" class="mb-3">
     <ol class="breadcrumb small mb-0">
         <li class="breadcrumb-item"><a asp-action="Odevler">Ödevlerim</a></li>
-        <li class="breadcrumb-item active" aria-current="page">@o.Ders.Kod</li>
+        <li class="breadcrumb-item active" aria-current="page">@o.Course.Code</li>
     </ol>
 </nav>
 
 <div class="row g-4">
     <div class="col-lg-7">
         <header class="mb-4">
-            <div class="text-secondary small mb-1">@o.Ders.Ad · @o.Ders.Ogretmen.AdSoyad</div>
-            <h1 class="h2 mb-3">@o.Baslik</h1>
+            <div class="text-secondary small mb-1">@o.Course.Name · @o.Course.Teacher.FullName</div>
+            <h1 class="h2 mb-3">@o.Title</h1>
             <p class="fs-5 mb-0">
-                @if (!o.SuresiDolduMu && Model.Durum is OgrenciOdevDurumu.TeslimEdilmedi)
+                @if (!o.IsOverdue && Model.Durum is OgrenciOdevDurumu.TeslimEdilmedi)
                 {
-                    var kalan = o.TeslimTarihi - DateTime.Now;
-                    <span class="fosforlu @(kalan.TotalHours < 24 ? "acil" : "")" id="gerisayim" data-bitis="@o.TeslimTarihi.ToString("o")">
+                    var kalan = o.DueDate - DateTime.Now;
+                    <span class="fosforlu @(kalan.TotalHours < 24 ? "acil" : "")" id="gerisayim" data-bitis="@o.DueDate.ToString("o")">
                         @((int)kalan.TotalDays > 0 ? $"{(int)kalan.TotalDays} gün " : "")@kalan.Hours saat @kalan.Minutes dakika kaldı
                     </span>
                 }
@@ -33,19 +33,19 @@
 
         <dl class="row small border-top border-bottom py-3 mx-0 mb-4">
             <dt class="col-sm-4 text-secondary fw-normal">Son teslim</dt>
-            <dd class="col-sm-8">@o.TeslimTarihi.ToString("dd MMMM yyyy dddd, HH:mm")</dd>
+            <dd class="col-sm-8">@o.DueDate.ToString("dd MMMM yyyy dddd, HH:mm")</dd>
             <dt class="col-sm-4 text-secondary fw-normal">Puan</dt>
-            <dd class="col-sm-8">@o.MaksPuan üzerinden</dd>
+            <dd class="col-sm-8">@o.MaxScore üzerinden</dd>
             <dt class="col-sm-4 text-secondary fw-normal">Dosya</dt>
-            <dd class="col-sm-8">@o.IzinliUzantilar.Replace(",", ", "), en fazla @o.MaksDosyaBoyutuMB MB</dd>
+            <dd class="col-sm-8">@o.AllowedExtensions.Replace(",", ", "), en fazla @o.MaxFileSizeMB MB</dd>
             <dt class="col-sm-4 text-secondary fw-normal">Geç teslim</dt>
-            <dd class="col-sm-8 mb-0">@(o.GecTeslimeIzin ? "Kabul ediliyor, geç olarak işaretlenir" : "Kabul edilmiyor")</dd>
+            <dd class="col-sm-8 mb-0">@(o.AllowLateSubmission ? "Kabul ediliyor, geç olarak işaretlenir" : "Kabul edilmiyor")</dd>
         </dl>
 
         <h2 class="h6">Açıklama</h2>
-        <p style="white-space: pre-line; max-width: 70ch">@o.Aciklama</p>
+        <p style="white-space: pre-line; max-width: 70ch">@o.Description</p>
 
-        @if (o.EkDosyaYolu is not null)
+        @if (o.AttachmentPath is not null)
         {
             <a asp-action="EkDosya" asp-route-id="@o.Id" class="btn btn-light">
                 <i class="bi bi-paperclip me-1"></i>Ödev dosyasını indir
@@ -58,32 +58,32 @@
         {
             <section class="card mb-4">
                 <div class="card-body p-4">
-                    @if (t.Durum == TeslimDurumu.Notlandirildi)
+                    @if (t.Status == SubmissionStatus.Graded)
                     {
                         <div class="d-flex align-items-baseline gap-2 mb-1">
-                            <span class="puan-buyuk">@t.Puan</span>
-                            <span class="text-secondary">/ @o.MaksPuan puan</span>
+                            <span class="puan-buyuk">@t.Score</span>
+                            <span class="text-secondary">/ @o.MaxScore puan</span>
                         </div>
-                        <div class="small text-secondary mb-3">@t.NotlandirmaTarihi?.ToString("dd MMMM yyyy") tarihinde notlandırıldı</div>
-                        @if (!string.IsNullOrEmpty(t.GeriBildirim))
+                        <div class="small text-secondary mb-3">@t.GradedAt?.ToString("dd MMMM yyyy") tarihinde notlandırıldı</div>
+                        @if (!string.IsNullOrEmpty(t.Feedback))
                         {
                             <blockquote class="border-start border-3 ps-3 mb-4" style="border-color: var(--yesil) !important">
-                                <p class="mb-1" style="white-space: pre-line">@t.GeriBildirim</p>
-                                <footer class="small text-secondary">@o.Ders.Ogretmen.AdSoyad</footer>
+                                <p class="mb-1" style="white-space: pre-line">@t.Feedback</p>
+                                <footer class="small text-secondary">@o.Course.Teacher.FullName</footer>
                             </blockquote>
                         }
                     }
-                    else if (t.Durum == TeslimDurumu.IadeEdildi)
+                    else if (t.Status == SubmissionStatus.Returned)
                     {
                         <div class="alert alert-danger py-2 mb-3">
                             <i class="bi bi-arrow-return-left me-1"></i><strong>Teslimin iade edildi.</strong>
                             Aşağıdaki geri bildirime göre düzeltip dosyanı yeniden yükle.
                         </div>
-                        @if (!string.IsNullOrEmpty(t.GeriBildirim))
+                        @if (!string.IsNullOrEmpty(t.Feedback))
                         {
                             <blockquote class="border-start border-3 ps-3 mb-4" style="border-color: var(--bs-danger) !important">
-                                <p class="mb-1" style="white-space: pre-line">@t.GeriBildirim</p>
-                                <footer class="small text-secondary">@o.Ders.Ogretmen.AdSoyad, @t.NotlandirmaTarihi?.ToString("dd MMMM yyyy")</footer>
+                                <p class="mb-1" style="white-space: pre-line">@t.Feedback</p>
+                                <footer class="small text-secondary">@o.Course.Teacher.FullName, @t.GradedAt?.ToString("dd MMMM yyyy")</footer>
                             </blockquote>
                         }
                     }
@@ -91,16 +91,16 @@
                     <a asp-action="TeslimIndir" asp-route-id="@t.Id" class="d-flex align-items-center gap-2 text-decoration-none">
                         <i class="bi bi-file-earmark-zip fs-4"></i>
                         <span>
-                            <span class="d-block">@t.OrijinalDosyaAdi</span>
+                            <span class="d-block">@t.OriginalFileName</span>
                             <span class="small text-secondary">
-                                @t.TeslimTarihi.ToString("dd MMMM, HH:mm")
-                                @if (t.GecTeslimMi) { <span class="text-danger ms-1">geç teslim</span> }
+                                @t.SubmittedAt.ToString("dd MMMM, HH:mm")
+                                @if (t.IsLate) { <span class="text-danger ms-1">geç teslim</span> }
                             </span>
                         </span>
                     </a>
-                    @if (!string.IsNullOrEmpty(t.OgrenciNotu))
+                    @if (!string.IsNullOrEmpty(t.StudentNote))
                     {
-                        <p class="small text-secondary mt-3 mb-0">Notun: @t.OgrenciNotu</p>
+                        <p class="small text-secondary mt-3 mb-0">Notun: @t.StudentNote</p>
                     }
                 </div>
             </section>
@@ -110,14 +110,14 @@
         {
             <section class="card">
                 <div class="card-body p-4">
-                    @{ var iade = t?.Durum == TeslimDurumu.IadeEdildi; }
+                    @{ var iade = t?.Status == SubmissionStatus.Returned; }
                     <h2 class="h5 mb-1">@(t is null ? "Ödevi teslim et" : iade ? "Düzeltilmiş dosyayı yükle" : "Dosyanı değiştir")</h2>
                     <p class="small text-secondary mb-3">
                         @(t is null ? "Teslim tarihine kadar dosyanı değiştirebilirsin."
                           : iade ? "Yeni dosya eskisinin yerine geçer ve öğretmenin tekrar değerlendirir. İade nedeniyle geç teslim sayılmazsın."
                           : "Yeni dosya eskisinin yerine geçer. Not verildikten sonra değişiklik yapılamaz.")
                     </p>
-                    @if (o.SuresiDolduMu && !iade)
+                    @if (o.IsOverdue && !iade)
                     {
                         <div class="alert alert-warning small py-2">Teslim süresi geçti. Yüklediğin dosya geç teslim olarak işaretlenecek.</div>
                     }
@@ -126,8 +126,8 @@
                         <label class="dosya-alani d-block position-relative mb-3" id="dosyaAlani" for="dosya">
                             <i class="bi bi-cloud-arrow-up fs-3 d-block mb-1" style="color: var(--kalem)"></i>
                             <span id="dosyaMetni"><strong>Dosya seç</strong> ya da buraya sürükle</span>
-                            <span class="d-block small text-secondary mt-1">@o.IzinliUzantilar.Replace(",", ", ") · en fazla @o.MaksDosyaBoyutuMB MB</span>
-                            <input type="file" id="dosya" name="Dosya" required accept="@o.IzinliUzantilar" data-maks-mb="@o.MaksDosyaBoyutuMB" />
+                            <span class="d-block small text-secondary mt-1">@o.AllowedExtensions.Replace(",", ", ") · en fazla @o.MaxFileSizeMB MB</span>
+                            <input type="file" id="dosya" name="Dosya" required accept="@o.AllowedExtensions" data-maks-mb="@o.MaxFileSizeMB" />
                         </label>
                         <div class="mb-3">
                             <label for="ogrenciNotu" class="form-label">Öğretmenine not <span class="text-secondary fw-normal">(isteğe bağlı)</span></label>

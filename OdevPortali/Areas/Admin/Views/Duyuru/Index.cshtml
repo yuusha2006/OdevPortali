@@ -1,4 +1,4 @@
-@model List<Duyuru>
+@model List<Announcement>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <p class="text-muted mb-0">@Model.Count duyuru</p>
@@ -17,12 +17,12 @@
                 <div class="d-flex justify-content-between gap-3">
                     <div>
                         <div class="mb-1">
-                            @if (d.Ders is null) { <span class="badge text-bg-dark">Genel</span> }
-                            else { <span class="ders-kodu">@d.Ders.Kod</span> }
-                            <strong class="ms-1">@d.Baslik</strong>
+                            @if (d.Course is null) { <span class="badge text-bg-dark">Genel</span> }
+                            else { <span class="ders-kodu">@d.Course.Code</span> }
+                            <strong class="ms-1">@d.Title</strong>
                         </div>
-                        <p class="mb-1 small">@d.Icerik</p>
-                        <div class="small text-muted">@d.Yazar.AdSoyad · @d.OlusturmaTarihi.ToString("dd MMM yyyy, HH:mm")</div>
+                        <p class="mb-1 small">@d.Content</p>
+                        <div class="small text-muted">@d.Author.FullName · @d.CreatedAt.ToString("dd MMM yyyy, HH:mm")</div>
                     </div>
                     <div class="text-nowrap">
                         <a asp-action="Edit" asp-route-id="@d.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle"><i class="bi bi-pencil"></i></a>

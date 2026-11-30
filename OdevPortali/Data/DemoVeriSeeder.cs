@@ -16,28 +16,28 @@ public static class DemoVeriSeeder
     private const string IsaretDersKodu = "BSM302";
 
     public static async Task SeedAsync(AppDbContext db, IConfiguration config,
-        IPasswordHasher<Kullanici> hasher, IDosyaService dosya)
+        IPasswordHasher<AppUser> hasher, IDosyaService dosya)
     {
-        if (await db.Dersler.AnyAsync(d => d.Kod == IsaretDersKodu)) return;
+        if (await db.Courses.AnyAsync(d => d.Code == IsaretDersKodu)) return;
 
         var seed = config.GetSection("Seed");
         var sifre = seed["DemoSifre"] ?? "Demo123!";
         var rnd = new Random(2026); // her kurulumda aynı veriler oluşsun
         var simdi = DateTime.Now;
 
-        Kullanici Olustur(string ad, string email, Rol rol, string? no = null)
+        AppUser Olustur(string ad, string email, Role rol, string? no = null)
         {
-            var k = new Kullanici { AdSoyad = ad, Email = email, Rol = rol, OgrenciNo = no };
-            k.SifreHash = hasher.HashPassword(k, sifre);
+            var k = new AppUser { FullName = ad, Email = email, Role = rol, StudentNumber = no };
+            k.PasswordHash = hasher.HashPassword(k, sifre);
             return k;
         }
 
         // ---------- Kullanıcılar ----------
-        var demoOgretmen = await db.Kullanicilar.FirstOrDefaultAsync(k => k.Rol == Rol.Ogretmen)
-                           ?? Olustur("Demo Öğretmen", "ogretmen@odevportali.test", Rol.Ogretmen);
-        var ikinciOgretmen = Olustur("Ayşe Kaya", "ayse.kaya@odevportali.test", Rol.Ogretmen);
-        if (demoOgretmen.Id == 0) db.Kullanicilar.Add(demoOgretmen);
-        db.Kullanicilar.Add(ikinciOgretmen);
+        var demoOgretmen = await db.Users.FirstOrDefaultAsync(k => k.Role == Role.Teacher)
+                           ?? Olustur("Demo Öğretmen", "ogretmen@odevportali.test", Role.Teacher);
+        var ikinciOgretmen = Olustur("Ayşe Kaya", "ayse.kaya@odevportali.test", Role.Teacher);
+        if (demoOgretmen.Id == 0) db.Users.Add(demoOgretmen);
+        db.Users.Add(ikinciOgretmen);
 
         string[] adlar =
         {
@@ -47,27 +47,27 @@ public static class DemoVeriSeeder
         var ogrenciler = adlar.Select((ad, i) =>
         {
             var eposta = EpostaYap(ad);
-            return Olustur(ad, eposta, Rol.Ogrenci, $"B2412{(i + 1):D5}");
+            return Olustur(ad, eposta, Role.Student, $"B2412{(i + 1):D5}");
         }).ToList();
         // Daha önce aynı e-postayla eklenmiş kullanıcı varsa atla
-        var mevcutEpostalar = await db.Kullanicilar.Select(k => k.Email).ToListAsync();
+        var mevcutEpostalar = await db.Users.Select(k => k.Email).ToListAsync();
         ogrenciler = ogrenciler.Where(o => !mevcutEpostalar.Contains(o.Email)).ToList();
-        db.Kullanicilar.AddRange(ogrenciler);
+        db.Users.AddRange(ogrenciler);
         await db.SaveChangesAsync();
 
-        var demoOgrenci = await db.Kullanicilar.FirstOrDefaultAsync(k => k.Rol == Rol.Ogrenci && k.OgrenciNo == "B000000000");
+        var demoOgrenci = await db.Users.FirstOrDefaultAsync(k => k.Role == Role.Student && k.StudentNumber == "B000000000");
         var tumOgrenciler = demoOgrenci is null ? ogrenciler : ogrenciler.Prepend(demoOgrenci).ToList();
 
         // ---------- Dersler ----------
-        var bsm301 = await db.Dersler.FirstOrDefaultAsync(d => d.Kod == "BSM301");
-        var vt = new Ders { Kod = IsaretDersKodu, Ad = "Veritabanı Yönetim Sistemleri", Aciklama = "İlişkisel model, SQL ve normalizasyon.", OgretmenId = demoOgretmen.Id };
-        var ndp = new Ders { Kod = "BSM205", Ad = "Nesneye Dayalı Programlama", Aciklama = "C# ile sınıflar, kalıtım ve arayüzler.", OgretmenId = ikinciOgretmen.Id };
-        db.Dersler.AddRange(vt, ndp);
+        var bsm301 = await db.Courses.FirstOrDefaultAsync(d => d.Code == "BSM301");
+        var vt = new Course { Code = IsaretDersKodu, Name = "Veritabanı Yönetim Sistemleri", Description = "İlişkisel model, SQL ve normalizasyon.", TeacherId = demoOgretmen.Id };
+        var ndp = new Course { Code = "BSM205", Name = "Nesneye Dayalı Programlama", Description = "C# ile sınıflar, kalıtım ve arayüzler.", TeacherId = ikinciOgretmen.Id };
+        db.Courses.AddRange(vt, ndp);
         await db.SaveChangesAsync();
 
         // ---------- Ders kayıtları ----------
-        var kayitlar = new List<(Ders ders, List<Kullanici> ogr)>();
-        void Kaydet(Ders d, IEnumerable<Kullanici> ogr)
+        var kayitlar = new List<(Course ders, List<AppUser> ogr)>();
+        void Kaydet(Course d, IEnumerable<AppUser> ogr)
         {
             var liste = ogr.ToList();
             kayitlar.Add((d, liste));
@@ -76,25 +76,25 @@ public static class DemoVeriSeeder
         Kaydet(vt, tumOgrenciler.Take(9));
         Kaydet(ndp, tumOgrenciler.Skip(3));
 
-        var mevcutKayitlar = await db.DersKayitlari.Select(k => new { k.DersId, k.OgrenciId }).ToListAsync();
+        var mevcutKayitlar = await db.Enrollments.Select(k => new { k.CourseId, k.StudentId }).ToListAsync();
         foreach (var (ders, ogr) in kayitlar)
             foreach (var o in ogr)
-                if (!mevcutKayitlar.Any(k => k.DersId == ders.Id && k.OgrenciId == o.Id))
-                    db.DersKayitlari.Add(new DersKayit { DersId = ders.Id, OgrenciId = o.Id, OlusturmaTarihi = simdi.AddDays(-30) });
+                if (!mevcutKayitlar.Any(k => k.CourseId == ders.Id && k.StudentId == o.Id))
+                    db.Enrollments.Add(new Enrollment { CourseId = ders.Id, StudentId = o.Id, CreatedAt = simdi.AddDays(-30) });
 
         // ---------- Ödevler ----------
-        Odev Odev(Ders d, string baslik, string aciklama, int gunFarki, bool gecIzin = false) => new()
+        Assignment Odev(Course d, string baslik, string aciklama, int gunFarki, bool gecIzin = false) => new()
         {
-            DersId = d.Id,
-            Baslik = baslik,
-            Aciklama = aciklama,
-            YayinTarihi = simdi.Date.AddDays(gunFarki - 14).AddHours(10),
-            TeslimTarihi = simdi.Date.AddDays(gunFarki).AddHours(23).AddMinutes(59),
-            GecTeslimeIzin = gecIzin,
-            OlusturmaTarihi = simdi.Date.AddDays(gunFarki - 14).AddHours(10)
+            CourseId = d.Id,
+            Title = baslik,
+            Description = aciklama,
+            PublishedAt = simdi.Date.AddDays(gunFarki - 14).AddHours(10),
+            DueDate = simdi.Date.AddDays(gunFarki).AddHours(23).AddMinutes(59),
+            AllowLateSubmission = gecIzin,
+            CreatedAt = simdi.Date.AddDays(gunFarki - 14).AddHours(10)
         };
 
-        var odevler = new List<Odev>
+        var odevler = new List<Assignment>
         {
             Odev(vt, "ER Diyagramı", "Kütüphane sistemi için varlık-ilişki diyagramını çizip PDF olarak yükleyiniz.", -20),
             Odev(vt, "SQL Sorguları", "Verilen şema üzerinde 15 sorguyu yazınız. JOIN ve GROUP BY kullanımı beklenmektedir.", -6, gecIzin: true),
@@ -105,7 +105,7 @@ public static class DemoVeriSeeder
         };
         if (bsm301 is not null)
             odevler.Add(Odev(bsm301, "Bootstrap ile Sayfa Tasarımı", "Kişisel tanıtım sayfasını Bootstrap grid sistemiyle hazırlayınız.", -9, gecIzin: true));
-        db.Odevler.AddRange(odevler);
+        db.Assignments.AddRange(odevler);
         await db.SaveChangesAsync();
 
         // ---------- Teslimler ----------
@@ -114,8 +114,8 @@ public static class DemoVeriSeeder
 
         foreach (var odev in odevler)
         {
-            var ogr = kayitlar.First(k => k.ders.Id == odev.DersId).ogr;
-            var suresiDolmus = odev.TeslimTarihi < simdi;
+            var ogr = kayitlar.First(k => k.ders.Id == odev.CourseId).ogr;
+            var suresiDolmus = odev.DueDate < simdi;
             // Süresi dolmuş ödevlerde öğrencilerin çoğu, açık ödevlerde yaklaşık yarısı teslim etmiş olsun
             var oran = suresiDolmus ? 0.85 : 0.45;
 
@@ -123,25 +123,25 @@ public static class DemoVeriSeeder
             {
                 if (rnd.NextDouble() > oran) continue;
 
-                var gec = suresiDolmus && odev.GecTeslimeIzin && rnd.NextDouble() < 0.25;
+                var gec = suresiDolmus && odev.AllowLateSubmission && rnd.NextDouble() < 0.25;
                 // Zamanında: yayından sonra, teslim tarihinden (açık ödevde bugünden) önceki son 6 gün içinde.
                 // Geç: teslim tarihinden sonraki 2 gün içinde. Saatler 09:00-23:30 arası, yarım saatlik.
                 var teslimTarihi = gec
-                    ? RastgeleZaman(rnd, odev.TeslimTarihi, odev.TeslimTarihi.AddDays(2))
+                    ? RastgeleZaman(rnd, odev.DueDate, odev.DueDate.AddDays(2))
                     : RastgeleZaman(rnd,
-                        Max(odev.YayinTarihi, Min(odev.TeslimTarihi, simdi).AddDays(-6)),
-                        Min(odev.TeslimTarihi, simdi.AddHours(-1)));
+                        Max(odev.PublishedAt, Min(odev.DueDate, simdi).AddDays(-6)),
+                        Min(odev.DueDate, simdi.AddHours(-1)));
 
-                var t = new Teslim
+                var t = new Submission
                 {
-                    OdevId = odev.Id,
-                    OgrenciId = o.Id,
-                    TeslimTarihi = teslimTarihi,
-                    OlusturmaTarihi = teslimTarihi,
-                    GecTeslimMi = gec,
-                    OrijinalDosyaAdi = $"{DosyaAdiYap(o.AdSoyad)}_{DosyaAdiYap(odev.Baslik)}.pdf",
-                    DosyaYolu = await OrnekPdfYazAsync(dosya, $"{o.AdSoyad} - {odev.Baslik}"),
-                    OgrenciNotu = rnd.NextDouble() < 0.3 ? "Hocam ek açıklamaları dosyanın sonuna ekledim." : null
+                    AssignmentId = odev.Id,
+                    StudentId = o.Id,
+                    SubmittedAt = teslimTarihi,
+                    CreatedAt = teslimTarihi,
+                    IsLate = gec,
+                    OriginalFileName = $"{DosyaAdiYap(o.FullName)}_{DosyaAdiYap(odev.Title)}.pdf",
+                    FilePath = await OrnekPdfYazAsync(dosya, $"{o.FullName} - {odev.Title}"),
+                    StudentNote = rnd.NextDouble() < 0.3 ? "Hocam ek açıklamaları dosyanın sonuna ekledim." : null
                 };
 
                 // Süresi dolan ödevlerin çoğu notlandırılmış, birkaçı iade edilmiş olsun
@@ -149,20 +149,20 @@ public static class DemoVeriSeeder
                 {
                     var iade = rnd.NextDouble() < 0.12;
                     var puan = iade ? rnd.Next(20, 50) : rnd.Next(55, 101);
-                    t.Puan = iade ? null : puan; // iade edilen teslime puan verilmez
-                    t.Durum = iade ? TeslimDurumu.IadeEdildi : TeslimDurumu.Notlandirildi;
-                    t.GeriBildirim = puan >= 70 ? olumluGeri[rnd.Next(olumluGeri.Length)] : zayifGeri[rnd.Next(zayifGeri.Length)];
-                    var notBasi = Max(teslimTarihi, odev.TeslimTarihi);
-                    t.NotlandirmaTarihi = RastgeleZaman(rnd, notBasi, Min(notBasi.AddDays(3), simdi.AddHours(-1)));
+                    t.Score = iade ? null : puan; // iade edilen teslime puan verilmez
+                    t.Status = iade ? SubmissionStatus.Returned : SubmissionStatus.Graded;
+                    t.Feedback = puan >= 70 ? olumluGeri[rnd.Next(olumluGeri.Length)] : zayifGeri[rnd.Next(zayifGeri.Length)];
+                    var notBasi = Max(teslimTarihi, odev.DueDate);
+                    t.GradedAt = RastgeleZaman(rnd, notBasi, Min(notBasi.AddDays(3), simdi.AddHours(-1)));
                 }
-                db.Teslimler.Add(t);
+                db.Submissions.Add(t);
             }
         }
 
         // ---------- Duyurular ----------
-        db.Duyurular.AddRange(
-            new Duyuru { Baslik = "SQL Sorguları ödevi için ek süre", Icerik = "Geç teslimler puan kesintisi olmadan kabul edilecektir.", DersId = vt.Id, YazarId = demoOgretmen.Id, OlusturmaTarihi = simdi.Date.AddDays(-5).AddHours(14).AddMinutes(30) },
-            new Duyuru { Baslik = "Ara sınav tarihi", Icerik = "Ara sınav dersin ilk saatinde, laboratuvarda yapılacaktır.", DersId = ndp.Id, YazarId = ikinciOgretmen.Id, OlusturmaTarihi = simdi.Date.AddDays(-2).AddHours(11) });
+        db.Announcements.AddRange(
+            new Announcement { Title = "SQL Sorguları ödevi için ek süre", Content = "Geç teslimler puan kesintisi olmadan kabul edilecektir.", CourseId = vt.Id, AuthorId = demoOgretmen.Id, CreatedAt = simdi.Date.AddDays(-5).AddHours(14).AddMinutes(30) },
+            new Announcement { Title = "Ara sınav tarihi", Content = "Ara sınav dersin ilk saatinde, laboratuvarda yapılacaktır.", CourseId = ndp.Id, AuthorId = ikinciOgretmen.Id, CreatedAt = simdi.Date.AddDays(-2).AddHours(11) });
 
         await db.SaveChangesAsync();
     }
