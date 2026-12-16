@@ -18,11 +18,11 @@
 
 ## Özellikler
 
-Projede üç rol var. Admin ve Öğretmen **yönetim panelini**, Öğrenci **genel arayüzü** kullanır.
+Projede üç sistem rolü var. Admin ve Öğretmen **yönetim panelini**, Öğrenci **genel arayüzü** kullanır. Admin, **Roller ve yetkiler** sayfasından yeni roller (ör. "Asistan") oluşturup her role hangi panel sayfalarını kullanabileceğini yetki kutucuklarıyla verebilir.
 
 | Rol | Yapabildikleri |
 |---|---|
-| **Admin** | Kullanıcıları yönetir: öğretmen hesabı açar, rol atar, hesabı aktif/pasif yapar. Bütün dersleri, ödevleri ve duyuruları yönetir. Siteye genel duyuru yayınlar. |
+| **Admin** | Kullanıcıları yönetir: öğretmen hesabı açar, rol atar, hesabı aktif/pasif yapar. Rolleri ve rollerin yetkilerini yönetir. Bütün dersleri, ödevleri ve duyuruları yönetir. Siteye genel duyuru yayınlar. |
 | **Öğretmen** | Yalnızca kendi derslerini yönetir. Ödev yayınlar (açıklama, ek dosya, teslim tarihi, kabul edilen dosya türleri, boyut sınırı, geç teslim izni). Teslimleri indirir, teslim etmeyen öğrencileri görür, puan ve geri bildirim verir. Eksik bir teslimi açıklamasıyla birlikte öğrenciye iade edebilir. Ders duyurusu yayınlar. |
 | **Öğrenci** | Kayıt olur, öğretmenin verdiği ders koduyla derse katılır. Ödevlerini filtreler (bekleyen, teslim edilen, kaçırılan) ve kalan süreyi görür. Dosyasını sürükle-bırak ile yükler, not verilene kadar değiştirebilir. İade edilen teslimi düzeltip yeniden yükler. **Notlarım** sayfasında bütün notlarını, ders ortalamalarını ve genel ortalamasını görür. |
 
@@ -50,11 +50,27 @@ Piyasadaki örneklerden (Google Classroom, Moodle, Canvas) alınan özellikler:
 
 Bütün AJAX istekleri anti-forgery token'ı `RequestVerificationToken` header'ı ile gönderir.
 
+### Canlı bildirimler (SignalR)
+
+Giriş yapan her kullanıcının tarayıcısı `/hubs/bildirim` adresindeki `BildirimHub`'a WebSocket ile bağlanır (`wwwroot/js/canli.js`). Controller'lar `IBildirimService` üzerinden bildirim gönderir. Her bildirim önce `Bildirimler` tablosuna kaydedilir, sonra o an bağlı alıcılara anında iletilir.
+
+| Olay | Kim görür | Ne olur |
+|---|---|---|
+| Öğrenci ödev yükledi | Dersin öğretmeni ve bütün dersleri değerlendirenler | Panelde anlık bildirim; açık olan teslim sayfasında "yenile" uyarısı |
+| Not verildi / iade edildi | Öğrenci | Anlık bildirim; açık olan ödev sayfasında "yenile" uyarısı |
+| Duyuru yayınlandı | Derse kayıtlı öğrenciler (genel duyuruda bütün öğrenciler) | Anlık bildirim |
+| Sayılar değişti | Panel kullanıcıları | Genel bakıştaki sayaçlar, son teslimler ve grafikler sayfa yenilenmeden güncellenir |
+| Biri bağlandı / ayrıldı | Panel kullanıcıları | Üst bardaki "N çevrimiçi" göstergesi güncellenir |
+
+Kullanıcı çevrimdışıyken gelen bildirimler **Bildirimlerim** sayfasında listelenir. Menüdeki zil simgesi okunmamış bildirim sayısını gösterir (`BildirimRozeti` ViewComponent'i).
+
 ### Güvenlik
 
-- Kimlik doğrulama Identity olmadan, **cookie tabanlı** kuruldu (`AddAuthentication().AddCookie()`). Login'de claim'ler (Id, ad, e-posta, rol) oluşturulur, "Beni hatırla" seçilirse kalıcı cookie verilir.
-- Şifreler PBKDF2 ile hash'lenir (`PasswordHasher<T>`).
-- Yetkilendirme rol politikalarıyla yapılır: `AdminPolicy`, `PanelPolicy`, `OgrenciPolicy`. Öğretmenin başka öğretmenin dersine erişimi controller'da ayrıca kontrol edilir.
+- Üyelik sistemi **ASP.NET Core Identity** ile kuruldu (`AddIdentity<AppUser, AppRole>()`). Kullanıcı ve şifre işlemleri `UserManager`, giriş ve çıkış `SignInManager` ile yapılır. Oturum **cookie tabanlıdır** (`ConfigureApplicationCookie`); "Beni hatırla" seçilirse kalıcı cookie verilir.
+- Şifreler PBKDF2 + tuz ile hash'lenir. 5 hatalı denemede hesap 5 dakika kilitlenir. Identity hata mesajları Türkçedir (`TurkceIdentityHatalari`).
+- Yönetim paneli **yetki tabanlı** korunur. Her yetki (ör. `Ders.Yonet`, `Teslim.Notlandir`) için aynı adda bir politika vardır. Rollerin yetkileri `AspNetRoleClaims` tablosunda tutulur ve girişte cookie'ye claim olarak yazılır. Admin bütün yetkilere sahiptir. Öğrenci sayfaları `OgrenciPolicy` ile role göre korunur.
+- Öğretmen yalnızca kendi derslerini görür. "Tüm derslere erişim" yetkisi olmayan kullanıcı başka öğretmenin dersine erişemez; bu controller'da ayrıca kontrol edilir.
+- Açık oturumlar 1 dakikada bir SecurityStamp ile doğrulanır. Rol yetkileri değişince claim'ler kendiliğinden yenilenir, pasif yapılan kullanıcının oturumu kapanır.
 - Yüklenen dosyalar `wwwroot` dışında (`App_Data/uploads`) GUID adlarla saklanır. URL ile doğrudan açılamaz, yalnızca yetki kontrolü yapan action'lar üzerinden indirilir. Dosya yolları path traversal'a karşı kontrol edilir.
 - Bütün POST işlemlerinde `[ValidateAntiForgeryToken]` kullanılır.
 
@@ -70,7 +86,9 @@ Uzun listeler (Admin → Kullanıcılar, Ödevler, Teslimler) 10'ar kayıtlık s
 | Veritabanı | Microsoft SQL Server Express, SSMS ile yönetim |
 | ORM | Entity Framework Core 8, **Code-First** ve migration |
 | Veri erişimi | Generic **Repository** + özel repository'ler + **Unit of Work** |
-| Arayüz | **Bootstrap 5.3**, Bootstrap Icons, Onest yazı tipi, jQuery Validation |
+| Üyelik | **ASP.NET Core Identity** (kullanıcı, rol, rol yetkileri), cookie tabanlı oturum |
+| Gerçek zamanlı | **SignalR** (sunucu `Microsoft.AspNetCore.SignalR`, istemci `@microsoft/signalr`) |
+| Arayüz | **Bootstrap 5.3**, Bootstrap Icons, Onest yazı tipi, jQuery Validation, Chart.js |
 | Geliştirme ortamı | Visual Studio 2022 (VS 2026 ile de açılır) |
 
 ## Kurulum ve çalıştırma
@@ -115,6 +133,17 @@ dotnet ef database update --project OdevPortali
 
 Visual Studio'da Package Manager Console'dan `Add-Migration` ve `Update-Database` komutları da kullanılabilir.
 
+Projedeki migration'lar (sırasıyla uygulanır, SSMS'te `__EFMigrationsHistory` tablosunda görünür):
+
+| Migration | Ne yapar |
+|---|---|
+| `Initial` | Kullanıcı, ders, ders kaydı, ödev, teslim ve duyuru tabloları |
+| `IdentityGecisi` | Kullanıcıları Identity tablolarına (`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles` ...) taşır. Mevcut kullanıcılar, şifre hash'leri ve roller veri kaybı olmadan aktarılır. |
+| `RolYetkileri` | Öğretmen rolünün varsayılan yetkilerini `AspNetRoleClaims` tablosuna ekler |
+| `Bildirimler` | Bildirim geçmişi için `Bildirimler` tablosu |
+
+Bir migration'ı geri almak için önceki migration'ın adı verilir (ör. `dotnet ef database update RolYetkileri`); `Down` metodu çalışır.
+
 ### Veritabanı bağlantısı ve SSMS
 
 Bağlantı cümlesi `OdevPortali/appsettings.json` dosyasındadır:
@@ -153,51 +182,83 @@ Tanıtım için ayrıca zengin örnek veri eklenir (`Data/DemoVeriSeeder.cs`, ya
 
 ```
 OdevPortali/
-├── Areas/Admin/                  Yönetim paneli (Admin + Öğretmen)
-│   ├── Controllers/              AdminBase, Dashboard, Ders, Odev, Teslim, Duyuru, Kullanici
+├── Areas/Admin/                  Yönetim paneli (yetkiye göre)
+│   ├── Controllers/              AdminBase, Dashboard, Ders, Odev, Teslim, Duyuru, Kullanici, Rol
 │   └── Views/                    _AdminLayout ve sayfalar
-├── Controllers/                  Genel arayüz: Home, Account, Ogrenci
+├── Controllers/                  Genel arayüz: Home, Account, Ogrenci, Bildirim
 ├── Data/
-│   ├── AppDbContext.cs           DbSet'ler ve Fluent API ayarları
-│   ├── DbSeeder.cs               Migration uygulama ve demo veriler
-│   └── Migrations/
-├── Extensions/                   ClaimsPrincipal yardımcıları
+│   ├── AppDbContext.cs           IdentityDbContext, DbSet'ler ve Fluent API ayarları
+│   ├── DbSeeder.cs               Migration uygulama ve demo veriler (UserManager ile)
+│   └── Migrations/               Initial, IdentityGecisi, RolYetkileri, Bildirimler
+├── Extensions/                   ClaimsPrincipal yardımcıları (GetUserId, YetkisiVar)
+├── Hubs/                         BildirimHub (SignalR)
 ├── Models/
 │   ├── PagedList.cs              Sayfalama sonucu (kayıtlar + sayfa bilgisi)
-│   ├── Entities/                 AppUser, Course, Enrollment, Assignment, Submission, Announcement
+│   ├── Yetkiler.cs               Panel yetkilerinin listesi
+│   ├── Entities/                 AppUser, AppRole, AppUserRole, Course, Enrollment, Assignment, Submission, Announcement, Notification
 │   └── ViewModels/               Form ve ekran modelleri
 ├── Repositories/
 │   ├── Abstract/                 IRepository<T>, IUserRepository, ICourseRepository, IAssignmentRepository, ISubmissionRepository, IUnitOfWork
 │   ├── Concrete/                 Repository<T>, UserRepository, CourseRepository, AssignmentRepository, SubmissionRepository, UnitOfWork
 │   └── PagingExtensions.cs       IQueryable için ToPagedListAsync
-├── Services/                     DosyaService (yükleme, silme, yol güvenliği)
+├── Services/                     DosyaService, BildirimService, AppClaimsPrincipalFactory, TurkceIdentityHatalari
+├── ViewComponents/               BildirimRozeti (okunmamış bildirim sayısı)
 ├── Views/                        Genel arayüz sayfaları
-└── wwwroot/                      CSS, JS (AJAX yardımcıları), kütüphaneler
+└── wwwroot/                      CSS, JS (AJAX yardımcıları, canli.js), kütüphaneler
 ```
 
-Controller'lar `DbContext`'i doğrudan kullanmaz. Bütün veri erişimi `IUnitOfWork` üzerinden yapılır ve kayıt `SaveAsync()` ile tek noktadan yapılır.
+Controller'lar `DbContext`'i doğrudan kullanmaz. Veri erişimi `IUnitOfWork` üzerinden yapılır ve kayıt `SaveAsync()` ile tek noktadan yapılır. Kullanıcı oluşturma, şifre ve rol değiştirme gibi işlemler ise Identity'nin `UserManager` / `RoleManager` sınıflarıyla yapılır (hash, normalize alanlar ve SecurityStamp onların işidir).
 
 ## Veritabanı tasarımı
 
 ```mermaid
 erDiagram
-    Kullanici ||--o{ Ders : "öğretmeni"
-    Kullanici ||--o{ DersKayit : "öğrencisi"
+    AspNetUsers ||--o{ AspNetUserRoles : ""
+    AspNetRoles ||--o{ AspNetUserRoles : ""
+    AspNetRoles ||--o{ AspNetRoleClaims : "yetkileri"
+    AspNetUsers ||--o{ Ders : "öğretmeni"
+    AspNetUsers ||--o{ DersKayit : "öğrencisi"
     Ders ||--o{ DersKayit : ""
     Ders ||--o{ Odev : ""
     Odev ||--o{ Teslim : ""
-    Kullanici ||--o{ Teslim : "teslim eden"
+    AspNetUsers ||--o{ Teslim : "teslim eden"
     Ders |o--o{ Duyuru : ""
-    Kullanici ||--o{ Duyuru : "yazar"
+    AspNetUsers ||--o{ Duyuru : "yazar"
+    AspNetUsers ||--o{ Bildirim : "alıcı"
 
-    Kullanici {
+    AspNetUsers {
         int Id PK
+        string UserName UK "e-posta"
+        string Email
+        string PasswordHash
+        string SecurityStamp
+        int AccessFailedCount "kilitlenme için"
         string AdSoyad
-        string Email UK
-        string SifreHash
-        int Rol "Admin / Ogretmen / Ogrenci"
         string OgrenciNo UK
         bool AktifMi
+    }
+    AspNetRoles {
+        int Id PK "1 Admin, 2 Teacher, 3 Student"
+        string Name UK
+        string Aciklama
+    }
+    AspNetUserRoles {
+        int UserId PK, FK
+        int RoleId PK, FK
+    }
+    AspNetRoleClaims {
+        int Id PK
+        int RoleId FK
+        string ClaimType "Yetki"
+        string ClaimValue "ör. Ders.Yonet"
+    }
+    Bildirim {
+        int Id PK
+        int KullaniciId FK
+        string Tur
+        string Mesaj
+        string Baglanti
+        bool OkunduMu
     }
     Ders {
         int Id PK
@@ -249,7 +310,9 @@ Diyagram veritabanındaki tablo ve sütun adlarını gösterir. Koddaki sınıf 
 
 | Sınıf | Tablo | Örnek eşleme |
 |---|---|---|
-| `AppUser` | `Kullanicilar` | `FullName` → `AdSoyad`, `Role` → `Rol` |
+| `AppUser` | `AspNetUsers` | `FullName` → `AdSoyad`, `StudentNumber` → `OgrenciNo` (Identity sütunları İngilizce kalır) |
+| `AppRole` | `AspNetRoles` | `Description` → `Aciklama` |
+| `Notification` | `Bildirimler` | `UserId` → `KullaniciId`, `Message` → `Mesaj`, `IsRead` → `OkunduMu` |
 | `Course` | `Dersler` | `Code` → `Kod`, `TeacherId` → `OgretmenId` |
 | `Enrollment` | `DersKayitlari` | `CourseId` → `DersId`, `StudentId` → `OgrenciId` |
 | `Assignment` | `Odevler` | `Title` → `Baslik`, `DueDate` → `TeslimTarihi` |
@@ -258,23 +321,28 @@ Diyagram veritabanındaki tablo ve sütun adlarını gösterir. Koddaki sınıf 
 
 Önemli kısıtlar:
 
-- `Kullanici.Email` ve `Ders.Kod` benzersizdir. `OgrenciNo` boş değilse benzersizdir (filtreli index).
+- Kullanıcı adı (e-posta) ve `Ders.Kod` benzersizdir; e-posta tekrarını ayrıca Identity engeller (`RequireUniqueEmail`). `OgrenciNo` boş değilse benzersizdir (filtreli index).
 - `(DersId, OgrenciId)` ve `(OdevId, OgrenciId)` ikilileri benzersizdir. Bir öğrenci bir derse bir kez kaydolur, bir ödeve tek teslim kaydı olur. Yeniden yükleme mevcut kaydı günceller.
 - SQL Server'daki çoklu cascade yolu hatasını önlemek için kullanıcıya bağlı ilişkilerde `Restrict`, ders ve ödev altındaki kayıtlarda `Cascade` kullanılır.
 
 ## İş paketleri
 
-| İş paketi | Projedeki karşılığı |
-|---|---|
-| Veritabanının tasarımı | `Models/Entities`, `Data/AppDbContext.cs` (Fluent API), yukarıdaki ER diyagramı |
-| Model ve ViewModel'lerin oluşturulması | `Models/Entities`, `Models/ViewModels` |
-| Veritabanı bağlantısı ve migration | `appsettings.json`, `Data/Migrations`, `DbSeeder` |
-| Repository yapısının oluşturulması | `Repositories/Abstract`, `Repositories/Concrete`, `Program.cs` içindeki DI kayıtları |
-| Yönetici (Admin) panelin tasarımı | `Areas/Admin/Views/Shared/_AdminLayout.cshtml` |
-| Cookie bazlı oturum açma ve yetkilendirme | `Program.cs` (cookie ve politikalar), `AccountController` (giriş, kayıt, profil ve şifre değiştirme) |
-| Yönetici sayfalarının kodlanması | `Areas/Admin/Controllers` altındaki 6 controller, listelerde sayfalama |
-| En az bir bölümde AJAX | Notlandırma, canlı arama, aktif/pasif yapma, dosya yükleme, genel bakış grafikleri |
-| Kodların GitHub'a yüklenmesi | Bu depo |
+| İş paketi | Dönem | Projedeki karşılığı |
+|---|---|---|
+| Veritabanının tasarımı | Vize | `Models/Entities`, `Data/AppDbContext.cs` (Fluent API), yukarıdaki ER diyagramı |
+| Model ve ViewModel'lerin oluşturulması | Vize | `Models/Entities`, `Models/ViewModels` |
+| Veritabanı bağlantısı ve migration | Vize | `appsettings.json`, `Data/Migrations` (4 migration), `DbSeeder` |
+| Repository yapısının oluşturulması | Vize | `Repositories/Abstract`, `Repositories/Concrete`, `Program.cs` içindeki DI kayıtları |
+| Yönetici (Admin) panelin tasarımı | Vize | `Areas/Admin/Views/Shared/_AdminLayout.cshtml` |
+| Cookie bazlı oturum açma ve yetkilendirme | Vize | `Program.cs` (`ConfigureApplicationCookie` ve politikalar), `AccountController` |
+| Yönetici sayfalarının kodlanması | Vize | `Areas/Admin/Controllers` altındaki controller'lar, listelerde sayfalama |
+| En az bir bölümde AJAX | Vize | Notlandırma, canlı arama, aktif/pasif yapma, dosya yükleme, genel bakış grafikleri |
+| Kullanıcı arayüzünün tasarımı | Final | `Views/Shared/_Layout.cshtml`, `wwwroot/css/site.css`; mobil uyumlu |
+| Kullanıcı sayfalarının kodlanması | Final | `HomeController`, `OgrenciController` (Ödevlerim, Derslerim, Notlarım, ödev teslimi), `BildirimController`, Profil |
+| Yönetici panelinde SignalR kullanımı | Final | `Hubs/BildirimHub.cs`, `Services/BildirimService.cs`, `wwwroot/js/canli.js`; canlı sayaçlar, yeni teslim bildirimi, çevrimiçi kullanıcılar |
+| ASP.NET Identity üyelik sistemi | Final | `AppUser : IdentityUser<int>`, `AppDbContext : IdentityDbContext`, `UserManager` / `SignInManager`, `IdentityGecisi` migration'ı |
+| Rol (yetki) yönetimi | Final | `Areas/Admin/Controllers/RolController.cs`, `Models/Yetkiler.cs`, `AspNetRoleClaims`, yetki politikaları |
+| Kodların GitHub'a yüklenmesi ve güncellenmesi | Vize + Final | Bu depo |
 
 ## Ekran görüntüleri
 
