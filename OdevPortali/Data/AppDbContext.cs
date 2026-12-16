@@ -24,6 +24,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int,
     public DbSet<Assignment> Assignments => Set<Assignment>();
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<Announcement> Announcements => Set<Announcement>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -168,6 +169,23 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int,
              .WithMany(u => u.Announcements)
              .HasForeignKey(x => x.AuthorId)
              .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Notification (Bildirimler) ----------
+        modelBuilder.Entity<Notification>(e =>
+        {
+            e.ToTable("Bildirimler");
+            e.Property(x => x.UserId).HasColumnName("KullaniciId");
+            e.Property(x => x.Type).HasColumnName("Tur");
+            e.Property(x => x.Message).HasColumnName("Mesaj");
+            e.Property(x => x.Url).HasColumnName("Baglanti");
+            e.Property(x => x.IsRead).HasColumnName("OkunduMu");
+            // Menüdeki "okunmamış bildirim sayısı" sorgusu için
+            e.HasIndex(x => new { x.UserId, x.IsRead });
+            e.HasOne(x => x.User)
+             .WithMany(u => u.Notifications)
+             .HasForeignKey(x => x.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
         });
 
         // Ortak BaseEntity alanı: CreatedAt -> OlusturmaTarihi (bütün tablolarda)

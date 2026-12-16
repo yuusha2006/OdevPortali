@@ -496,6 +496,50 @@ namespace OdevPortali.Data.Migrations
                     b.ToTable("DersKayitlari", (string)null);
                 });
 
+            modelBuilder.Entity("OdevPortali.Models.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturmaTarihi");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit")
+                        .HasColumnName("OkunduMu");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("Mesaj");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Tur");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Baglanti");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("KullaniciId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "IsRead");
+
+                    b.ToTable("Bildirimler", (string)null);
+                });
+
             modelBuilder.Entity("OdevPortali.Models.Entities.Submission", b =>
                 {
                     b.Property<int>("Id")
@@ -682,6 +726,17 @@ namespace OdevPortali.Data.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("OdevPortali.Models.Entities.Notification", b =>
+                {
+                    b.HasOne("OdevPortali.Models.Entities.AppUser", "User")
+                        .WithMany("Notifications")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("OdevPortali.Models.Entities.Submission", b =>
                 {
                     b.HasOne("OdevPortali.Models.Entities.Assignment", "Assignment")
@@ -711,6 +766,8 @@ namespace OdevPortali.Data.Migrations
                     b.Navigation("Announcements");
 
                     b.Navigation("Enrollments");
+
+                    b.Navigation("Notifications");
 
                     b.Navigation("Submissions");
 

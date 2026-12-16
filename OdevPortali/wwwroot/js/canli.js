@@ -10,9 +10,31 @@
         .withAutomaticReconnect() // bağlantı koparsa 0, 2, 10, 30 sn sonra yeniden dener
         .build();
 
-    const gosterilen = new Set();
-    const ilkKez = id => !gosterilen.has(id) && gosterilen.add(id);
     const yay = (ad, detay) => document.dispatchEvent(new CustomEvent(ad, { detail: detay }));
+
+    // Bildirim türüne göre toast rengi ve bağlantı yazısı
+    const turler = {
+        teslim: { renk: 'primary', link: 'Teslimleri aç' },
+        gec: { renk: 'warning', link: 'Teslimleri aç' },
+        not: { renk: 'success', link: 'Ödeve git' },
+        iade: { renk: 'danger', link: 'Ödeve git' },
+        duyuru: { renk: 'primary', link: 'Duyurulara git' }
+    };
+    const sayfaMesaji = {
+        teslim: 'Bu ödeve yeni bir dosya yüklendi.',
+        gec: 'Bu ödeve yeni bir dosya yüklendi.',
+        not: 'Öğretmenin bu ödevi notlandırdı.',
+        iade: 'Öğretmenin bu ödevi iade etti.'
+    };
+
+    // Menüdeki okunmamış bildirim rozeti (sayfa yüklenirken sunucudan gelen sayı üzerine eklenir)
+    function rozetiArtir() {
+        document.querySelectorAll('[data-bildirim-rozeti]').forEach(r => {
+            const yeni = (parseInt(r.textContent) || 0) + 1;
+            r.textContent = yeni > 99 ? '99+' : yeni;
+            r.classList.remove('d-none');
+        });
+    }
 
     // Kullanıcı o ödevin sayfasındaysa (data-canli-odev) sayfanın üstüne "yenile" uyarısı konur
     function sayfaUyarisi(odevId, metin) {
@@ -33,14 +55,14 @@
         hedef.prepend(kutu);
     }
 
-    // Öğretmen/Admin: öğrenci ödev yükledi
-    baglanti.on('yeniTeslim', b => {
-        if (!ilkKez(b.id)) return;
-        const ek = b.yenidenYukleme ? ' (yeniden yükledi)' : '';
-        bildirim(`${b.ogrenciAdi}, "${b.odevBaslik}" ödevini teslim etti${ek}.${b.gec ? ' Geç teslim.' : ''}`,
-            b.gec ? 'warning' : 'primary', { url: b.url, baglanti: 'Teslimleri aç', sure: 8000 });
-        sayfaUyarisi(b.odevId, `${b.ogrenciAdi} bu ödeve yeni bir dosya yükledi.`);
-        yay('canli:teslim', b);
+    // Kişiye özel bildirim: yeni teslim (öğretmen), not/iade ve duyuru (öğrenci).
+    // Aynı bildirim veritabanına da kaydedilmiştir; Bildirimlerim sayfasında görünür.
+    baglanti.on('bildirim', b => {
+        const tur = turler[b.tur] ?? turler.duyuru;
+        bildirim(b.mesaj, tur.renk, { url: b.url, baglanti: tur.link, sure: 8000 });
+        rozetiArtir();
+        if (b.odevId && sayfaMesaji[b.tur]) sayfaUyarisi(b.odevId, sayfaMesaji[b.tur]);
+        yay('canli:bildirim', b);
     });
 
     // Panel: sayılar değişti (teslim geldi, not verildi, iade edildi)
@@ -55,22 +77,6 @@
                 `Şu an sitede: ${s.ogrenci} öğrenci, ${s.personel} öğretmen/yönetici`);
         }
         yay('canli:cevrimici', s);
-    });
-
-    // Öğrenci: teslimi notlandırıldı veya iade edildi
-    baglanti.on('teslimDegerlendirildi', b => {
-        const mesaj = b.iade
-            ? `"${b.odevBaslik}" ödevin iade edildi. Geri bildirimi okuyup yeniden yükleyebilirsin.`
-            : `"${b.odevBaslik}" ödevin notlandırıldı: ${b.puan} / ${b.maksPuan}.`;
-        bildirim(mesaj, b.iade ? 'danger' : 'success', { url: b.url, baglanti: 'Ödeve git', sure: 8000 });
-        sayfaUyarisi(b.odevId, b.iade ? 'Öğretmenin bu ödevi iade etti.' : 'Öğretmenin bu ödevi notlandırdı.');
-        yay('canli:degerlendirme', b);
-    });
-
-    // Öğrenci: yeni duyuru
-    baglanti.on('yeniDuyuru', b => {
-        bildirim(`Yeni duyuru${b.dersKodu ? ` (${b.dersKodu})` : ''}: ${b.baslik}`, 'primary',
-            { url: b.url, baglanti: 'Duyurulara git', sure: 8000 });
     });
 
     baglanti.start().catch(err => console.warn('Canlı bildirim bağlantısı kurulamadı:', err));

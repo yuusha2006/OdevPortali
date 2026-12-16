@@ -11,6 +11,7 @@ public interface IUnitOfWork
     ISubmissionRepository Submissions { get; }
     IRepository<Enrollment> Enrollments { get; }
     IRepository<Announcement> Announcements { get; }
+    IRepository<Notification> Notifications { get; }
 
     Task<int> SaveAsync();
 }

@@ -14,4 +14,7 @@ public interface IUserRepository : IRepository<AppUser>
     IQueryable<AppUser> QueryInRole(Role role);
 
     Task<bool> IsInRoleAsync(int userId, Role role);
+
+    /// <summary>Bir yetkiye sahip aktif kullanıcıların Id'leri (Admin her yetkiye sahiptir). Bildirim alıcılarını bulmak için.</summary>
+    Task<List<int>> GetIdsWithPermissionAsync(string yetki);
 }

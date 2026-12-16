@@ -28,6 +28,7 @@ public class AppUser : IdentityUser<int>, IEntity
     public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
     public ICollection<Submission> Submissions { get; set; } = new List<Submission>();
     public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>();
+    public ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
     /// <summary>Listelerde gösterilecek rol adı (UserRoles + Role yüklenmişse). Tabloya yazılmaz.</summary>
     [NotMapped]

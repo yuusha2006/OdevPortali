@@ -1,0 +1,3 @@
+@model int
+@* Okunmamış bildirim sayısı. Sayı 0 ise gizli durur; SignalR ile yeni bildirim gelince canli.js artırıp gösterir. *@
+<span class="badge rounded-pill text-bg-danger bildirim-rozeti @(Model == 0 ? "d-none" : "")" data-bildirim-rozeti>@(Model > 99 ? "99+" : Model.ToString())</span>

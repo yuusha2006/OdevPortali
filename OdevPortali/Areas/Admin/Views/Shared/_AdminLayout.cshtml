@@ -100,6 +100,10 @@
                     <span class="cevrimici-nokta" aria-hidden="true"></span>
                     <span id="cevrimiciSayi">–</span> çevrimiçi
                 </span>
+                <a class="btn btn-light position-relative" asp-area="" asp-controller="Bildirim" asp-action="Index" title="Bildirimlerim">
+                    <i class="bi bi-bell" aria-hidden="true"></i><span class="visually-hidden">Bildirimlerim</span>
+                    @await Component.InvokeAsync("BildirimRozeti")
+                </a>
                 <div class="dropdown">
                     <button class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                         <span class="d-none d-sm-inline">@User.GetAdSoyad()</span>

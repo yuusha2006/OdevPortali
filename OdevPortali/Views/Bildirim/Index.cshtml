@@ -1,0 +1,80 @@
+@model PagedList<Notification>
+@{
+    ViewData["Title"] = "Bildirimlerim";
+    var okunmamis = (int)ViewBag.Okunmamis;
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+
+    // Bildirim türüne göre simge ve renk
+    (string Simge, string Renk, string Ad) Tur(string t) => t switch
+    {
+        "teslim" => ("bi-inbox", "primary", "Yeni teslim"),
+        "gec" => ("bi-clock-history", "warning", "Geç teslim"),
+        "not" => ("bi-check2-circle", "success", "Notlandırıldı"),
+        "iade" => ("bi-arrow-counterclockwise", "danger", "İade edildi"),
+        _ => ("bi-megaphone", "primary", "Duyuru")
+    };
+
+    string Zaman(DateTime d)
+    {
+        var fark = DateTime.Now - d;
+        if (fark.TotalMinutes < 1) return "az önce";
+        if (fark.TotalHours < 1) return $"{(int)fark.TotalMinutes} dk önce";
+        if (d.Date == DateTime.Today) return "bugün " + d.ToString("HH:mm", tr);
+        if (d.Date == DateTime.Today.AddDays(-1)) return "dün " + d.ToString("HH:mm", tr);
+        return d.ToString("d MMMM, HH:mm", tr);
+    }
+}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Bildirimlerim</h1>
+        <p class="text-secondary mb-0">
+            @(okunmamis > 0 ? $"{okunmamis} okunmamış bildirimin var." : "Bütün bildirimlerini okudun.")
+            Yeni bildirimler sayfa açıkken anında gelir.
+        </p>
+    </div>
+    @if (okunmamis > 0)
+    {
+        <form asp-action="TumunuOku" method="post">
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-check2-all me-1"></i>Tümünü okundu say</button>
+        </form>
+    }
+</div>
+
+@if (!Model.Any())
+{
+    <div class="card"><div class="bos-durum">
+        <i class="bi bi-bell"></i>
+        <p class="mt-2 mb-0">Henüz bildirimin yok. Ödevin notlandığında, iade edildiğinde veya yeni duyuru yayınlandığında burada görünür.</p>
+    </div></div>
+}
+else
+{
+    <div class="card">
+        <ul class="list-group list-group-flush">
+            @foreach (var b in Model)
+            {
+                var t = Tur(b.Type);
+                <li class="list-group-item bildirim-satir @(b.IsRead ? "" : "okunmamis")">
+                    @* Tıklanınca okundu işaretlenir ve ilgili sayfaya gidilir *@
+                    <form asp-action="Ac" asp-route-id="@b.Id" method="post" class="m-0">
+                        <button type="submit" class="bildirim-dugme d-flex gap-3 align-items-start text-start w-100">
+                            <span class="bildirim-simge text-@t.Renk" aria-hidden="true"><i class="bi @t.Simge"></i></span>
+                            <span class="flex-grow-1">
+                                <span class="d-block">@b.Message</span>
+                                <span class="small text-secondary">
+                                    @t.Ad · <time datetime="@b.CreatedAt.ToString("s")">@Zaman(b.CreatedAt)</time>
+                                    @if (!b.IsRead) { <span class="visually-hidden">· okunmadı</span> }
+                                </span>
+                            </span>
+                            @if (!b.IsRead)
+                            {
+                                <span class="okunmamis-nokta" aria-hidden="true"></span>
+                            }
+                        </button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </div>
+    <partial name="_Sayfalama" model="Model" />
+}

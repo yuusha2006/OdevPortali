@@ -10,15 +10,13 @@ namespace OdevPortali.Hubs;
 /// <summary>
 /// SignalR hub'ı: tarayıcılar giriş yaptıktan sonra /hubs/bildirim adresine WebSocket ile bağlanır.
 /// Sunucu bu bağlantı üzerinden sayfa yenilenmeden bildirim gönderir (yeni teslim, not, duyuru, sayaç, çevrimiçi sayısı).
-/// Kullanıcıya özel mesajlar Clients.User(id) ile gider; SignalR kullanıcıyı cookie'deki NameIdentifier claim'inden tanır.
+/// Bildirimler kişiye özel Clients.Users(id'ler) ile, sayaç güncellemeleri "panel" grubuna gider; SignalR kullanıcıyı cookie'deki NameIdentifier claim'inden tanır.
 /// </summary>
 [Authorize]
 public class BildirimHub : Hub
 {
     // Gruplar: aynı gruptaki bütün bağlantılara tek seferde mesaj gönderilir
     public const string PanelGrubu = "panel";             // yönetim paneline girebilenler
-    public const string TumDerslerGrubu = "tum-dersler";  // bütün derslerin teslimlerini görenler (ör. Admin)
-    public const string OgrenciGrubu = "ogrenci";         // bütün öğrenciler (genel duyurular)
 
     /// <summary>
     /// Çevrimiçi kullanıcılar: kullanıcı Id -> (tür, açık sekme sayısı). Aynı kişi birden fazla sekme açabildiği için
@@ -34,10 +32,6 @@ public class BildirimHub : Hub
 
         if (panel)
             await Groups.AddToGroupAsync(Context.ConnectionId, PanelGrubu);
-        if (panel && kullanici.YetkisiVar(Yetkiler.TumDersler))
-            await Groups.AddToGroupAsync(Context.ConnectionId, TumDerslerGrubu);
-        if (kullanici.IsInRole(nameof(Role.Student)))
-            await Groups.AddToGroupAsync(Context.ConnectionId, OgrenciGrubu);
 
         var tur = kullanici.IsInRole(nameof(Role.Student)) ? "ogrenci" : panel ? "personel" : "diger";
         Cevrimici.AddOrUpdate(id, (tur, 1), (_, eski) => (eski.Tur, eski.Baglanti + 1));

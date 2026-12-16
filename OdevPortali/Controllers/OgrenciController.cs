@@ -170,7 +170,7 @@ public class OgrenciController : Controller
         await _uow.SaveAsync();
 
         // SignalR: dersin öğretmeninin paneline anlık "yeni teslim" bildirimi, genel bakış sayaçları yenilenir
-        await _bildirim.YeniTeslimAsync(odev.Course.TeacherId, teslim.Id, odev.Id, odev.Title,
+        await _bildirim.YeniTeslimAsync(odev.Course.TeacherId, odev.Id, odev.Title,
             User.GetAdSoyad(), teslim.IsLate, yenidenYukleme: item.Teslim is not null);
 
         return Json(new
