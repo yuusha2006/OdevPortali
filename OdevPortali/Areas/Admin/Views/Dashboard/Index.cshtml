@@ -3,19 +3,13 @@
     ViewData["Title"] = "Genel bakış";
 }
 
-<div class="row g-3 mb-4">
-    <div class="col-12 col-md-4 col-xl-3">
-        <a asp-controller="Teslim" asp-action="Index" class="stat vurgu d-block text-decoration-none">
-            <div class="stat-deger">@Model.BekleyenTeslim</div>
-            <div class="stat-ad">Notlandırılmayı bekleyen teslim</div>
-        </a>
-    </div>
-    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger">@Model.ToplamOdev</div><div class="stat-ad">Ödev</div></div></div>
-    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger">@Model.ToplamDers</div><div class="stat-ad">Ders</div></div></div>
-    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger">@Model.ToplamOgrenci</div><div class="stat-ad">Öğrenci</div></div></div>
-    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger">@Model.ToplamOgretmen</div><div class="stat-ad">Öğretmen</div></div></div>
-    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger @(Model.GecTeslim > 0 ? "text-danger" : "")">@Model.GecTeslim</div><div class="stat-ad">Geç teslim</div></div></div>
-</div>
+<div id="sayaclar"><partial name="_Sayaclar" model="Model" /></div>
+
+<p class="small text-secondary mb-4" aria-live="polite">
+    <span class="cevrimici-nokta d-inline-block me-1 align-middle" aria-hidden="true"></span>
+    <span id="cevrimiciDetay">Çevrimiçi kullanıcılar yükleniyor…</span>
+    <span class="ms-2">Bu sayfa yeni teslim ve notlarda kendiliğinden güncellenir.</span>
+</p>
 
 <div class="row g-3 mb-4">
     <div class="col-lg-7">
@@ -48,118 +42,145 @@
     </div>
 </div>
 
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center py-3">
-        <h2 class="h6 mb-0">Son teslimler</h2>
-        <a asp-controller="Teslim" asp-action="Index" class="small">Tüm teslimler</a>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead>
-                <tr><th>Öğrenci</th><th>Ödev</th><th>Ders</th><th>Teslim zamanı</th><th></th></tr>
-            </thead>
-            <tbody>
-                @if (!Model.SonTeslimler.Any())
-                {
-                    <tr><td colspan="5" class="bos-durum py-4">Henüz teslim yok. Öğrenciler ödev yükledikçe burada görünecek.</td></tr>
-                }
-                @foreach (var t in Model.SonTeslimler)
-                {
-                    <tr>
-                        <td>@t.OgrenciAdi</td>
-                        <td>@t.OdevBaslik</td>
-                        <td class="small text-secondary">@t.DersAdi</td>
-                        <td class="small">@t.TeslimTarihi.ToString("dd MMMM, HH:mm")</td>
-                        <td class="text-end">@if (t.GecMi) { <span class="badge text-bg-danger">Geç</span> }</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
+<div id="sonTeslimler"><partial name="_SonTeslimler" model="Model" /></div>
 
 @section Scripts {
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 <script>
-    (async () => {
+    (() => {
         const durumYazisi = id => document.querySelector(`.grafik-durum[data-grafik="${id}"]`);
         const css = getComputedStyle(document.documentElement);
         const renk = ad => css.getPropertyValue(ad).trim();
+        let dersGrafik, durumGrafik;
 
-        let veri;
-        try {
-            // AJAX: grafik verisi sayfa açıldıktan sonra JSON olarak çekilir
-            const res = await fetch('@Url.Action("Istatistik")', { headers: { 'Accept': 'application/json' } });
-            if (!res.ok) throw new Error();
-            veri = await res.json();
-        } catch {
-            document.querySelectorAll('.grafik-durum').forEach(p => p.textContent = 'Grafik verisi alınamadı. Sayfayı yenileyin.');
-            return;
-        }
-        if (typeof Chart === 'undefined') {
-            document.querySelectorAll('.grafik-durum').forEach(p => p.textContent = 'Grafik kütüphanesi yüklenemedi (internet bağlantısını kontrol edin).');
-            return;
-        }
+        // AJAX: grafik verisi JSON olarak çekilir. İlk açılışta grafikler çizilir,
+        // SignalR güncellemesinde aynı grafiklerin verisi değiştirilir (yeniden çizilmez).
+        async function grafikleriYukle() {
+            let veri;
+            try {
+                const res = await fetch('@Url.Action("Istatistik")', { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error();
+                veri = await res.json();
+            } catch {
+                document.querySelectorAll('.grafik-durum').forEach(p => p.textContent = 'Grafik verisi alınamadı. Sayfayı yenileyin.');
+                return;
+            }
+            if (typeof Chart === 'undefined') {
+                document.querySelectorAll('.grafik-durum').forEach(p => p.textContent = 'Grafik kütüphanesi yüklenemedi (internet bağlantısını kontrol edin).');
+                return;
+            }
+            Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+            Chart.defaults.color = renk('--murekkep-soluk');
 
-        Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-        Chart.defaults.color = renk('--murekkep-soluk');
-
-        // Ders başına: teslim edilen / eksik (yatay yığılmış çubuk)
-        const ders = veri.dersler;
-        const dersYazi = durumYazisi('grafikDers');
-        if (!ders.length) {
-            dersYazi.textContent = 'Henüz ders yok.';
-        } else {
-            dersYazi.textContent = ders.map(d => `${d.kod}: ${d.teslim} teslim, ${d.eksik} eksik`).join(' · ');
-            dersYazi.classList.add('visually-hidden'); // ekran okuyucular için özet
-            new Chart(document.getElementById('grafikDers'), {
-                type: 'bar',
-                data: {
-                    labels: ders.map(d => `${d.kod}  ${d.ad}`),
-                    datasets: [
-                        { label: 'Teslim edildi', data: ders.map(d => d.teslim), backgroundColor: renk('--kalem'), borderRadius: 4 },
-                        { label: 'Eksik', data: ders.map(d => d.eksik), backgroundColor: renk('--kagit-koyu'), borderRadius: 4 }
-                    ]
-                },
-                options: {
-                    indexAxis: 'y',
-                    maintainAspectRatio: false,
-                    scales: {
-                        x: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: renk('--kagit-koyu') } },
-                        y: { stacked: true, grid: { display: false } }
-                    },
-                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 12 } } }
+            // Ders başına: teslim edilen / eksik (yatay yığılmış çubuk)
+            const ders = veri.dersler;
+            const dersYazi = durumYazisi('grafikDers');
+            if (!ders.length) {
+                dersYazi.textContent = 'Henüz ders yok.';
+            } else {
+                dersYazi.textContent = ders.map(d => `${d.kod}: ${d.teslim} teslim, ${d.eksik} eksik`).join(' · ');
+                dersYazi.classList.add('visually-hidden'); // ekran okuyucular için özet
+                const etiketler = ders.map(d => `${d.kod}  ${d.ad}`);
+                if (dersGrafik) {
+                    dersGrafik.data.labels = etiketler;
+                    dersGrafik.data.datasets[0].data = ders.map(d => d.teslim);
+                    dersGrafik.data.datasets[1].data = ders.map(d => d.eksik);
+                    dersGrafik.update();
+                } else {
+                    dersGrafik = new Chart(document.getElementById('grafikDers'), {
+                        type: 'bar',
+                        data: {
+                            labels: etiketler,
+                            datasets: [
+                                { label: 'Teslim edildi', data: ders.map(d => d.teslim), backgroundColor: renk('--kalem'), borderRadius: 4 },
+                                { label: 'Eksik', data: ders.map(d => d.eksik), backgroundColor: renk('--kagit-koyu'), borderRadius: 4 }
+                            ]
+                        },
+                        options: {
+                            indexAxis: 'y',
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: renk('--kagit-koyu') } },
+                                y: { stacked: true, grid: { display: false } }
+                            },
+                            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 12 } } }
+                        }
+                    });
                 }
-            });
+            }
+
+            // Teslim durumları (halka grafik)
+            const d = veri.durumlar;
+            const toplam = d.bekliyor + d.notlandirildi + d.iadeEdildi;
+            const durumYazi = durumYazisi('grafikDurum');
+            if (!toplam) {
+                durumYazi.textContent = 'Henüz teslim yok.';
+            } else {
+                durumYazi.textContent = `${d.notlandirildi} notlandırıldı · ${d.bekliyor} bekliyor · ${d.iadeEdildi} iade edildi`;
+                durumYazi.classList.add('visually-hidden');
+                const degerler = [d.notlandirildi, d.bekliyor, d.iadeEdildi];
+                if (durumGrafik) {
+                    durumGrafik.data.datasets[0].data = degerler;
+                    durumGrafik.update();
+                } else {
+                    durumGrafik = new Chart(document.getElementById('grafikDurum'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Notlandırıldı', 'Bekliyor', 'İade edildi'],
+                            datasets: [{
+                                data: degerler,
+                                backgroundColor: [renk('--yesil'), renk('--amber'), renk('--kirmizi')],
+                                borderColor: '#fff',
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            maintainAspectRatio: false,
+                            cutout: '62%',
+                            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 12 } } }
+                        }
+                    });
+                }
+            }
         }
 
-        // Teslim durumları (halka grafik)
-        const d = veri.durumlar;
-        const toplam = d.bekliyor + d.notlandirildi + d.iadeEdildi;
-        const durumYazi = durumYazisi('grafikDurum');
-        if (!toplam) {
-            durumYazi.textContent = 'Henüz teslim yok.';
-        } else {
-            durumYazi.textContent = `${d.notlandirildi} notlandırıldı · ${d.bekliyor} bekliyor · ${d.iadeEdildi} iade edildi`;
-            durumYazi.classList.add('visually-hidden');
-            new Chart(document.getElementById('grafikDurum'), {
-                type: 'doughnut',
-                data: {
-                    labels: ['Notlandırıldı', 'Bekliyor', 'İade edildi'],
-                    datasets: [{
-                        data: [d.notlandirildi, d.bekliyor, d.iadeEdildi],
-                        backgroundColor: [renk('--yesil'), renk('--amber'), renk('--kirmizi')],
-                        borderColor: '#fff',
-                        borderWidth: 2
-                    }]
-                },
-                options: {
-                    maintainAspectRatio: false,
-                    cutout: '62%',
-                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 12 } } }
-                }
-            });
+        // SignalR "sayacGuncelle": sayaçlar ve son teslimler sunucudan yeni haliyle (partial HTML) alınır,
+        // değişen sayı ve yeni gelen satır kısa bir an vurgulanır; grafiklerin verisi de yenilenir.
+        async function ozetiYenile() {
+            try {
+                const res = await fetch('@Url.Action("Ozet")');
+                if (!res.ok) return;
+                const yeni = new DOMParser().parseFromString(await res.text(), 'text/html');
+
+                const eskiSayac = {};
+                document.querySelectorAll('#sayaclar [data-sayac]').forEach(e => eskiSayac[e.dataset.sayac] = e.textContent);
+                const eskiSatirlar = new Set([...document.querySelectorAll('#sonTeslimler [data-teslim]')].map(e => e.dataset.teslim));
+
+                document.getElementById('sayaclar').innerHTML = yeni.getElementById('sayaclar').innerHTML;
+                document.getElementById('sonTeslimler').innerHTML = yeni.getElementById('sonTeslimler').innerHTML;
+
+                document.querySelectorAll('#sayaclar [data-sayac]').forEach(e => {
+                    if (eskiSayac[e.dataset.sayac] !== e.textContent) e.closest('.stat').classList.add('canli-vurgu');
+                });
+                document.querySelectorAll('#sonTeslimler [data-teslim]').forEach(e => {
+                    if (!eskiSatirlar.has(e.dataset.teslim)) e.classList.add('canli-vurgu');
+                });
+            } catch { /* bir sonraki güncellemede tekrar denenir */ }
+            grafikleriYukle();
         }
+
+        // Aynı anda birkaç olay gelirse tek istekte toplanır
+        let bekleme;
+        document.addEventListener('canli:sayac', () => { clearTimeout(bekleme); bekleme = setTimeout(ozetiYenile, 400); });
+
+        // SignalR "cevrimici": şu an sitede olanlar
+        document.addEventListener('canli:cevrimici', e => {
+            const s = e.detail;
+            document.getElementById('cevrimiciDetay').textContent =
+                `Şu an sitede ${s.toplam} kişi: ${s.ogrenci} öğrenci, ${s.personel} öğretmen/yönetici.`;
+        });
+
+        grafikleriYukle();
     })();
 </script>
 }

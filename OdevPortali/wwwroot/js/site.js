@@ -34,8 +34,8 @@ async function postJson(url, data) {
     throw new Error(`Sunucu hatası (${res.status}). Daha sonra tekrar deneyin.`);
 }
 
-// Bootstrap toast bildirimi
-function bildirim(mesaj, tur = 'success') {
+// Bootstrap toast bildirimi. secenekler: { url: tıklanınca gidilecek adres, baglanti: link yazısı, sure: ms }
+function bildirim(mesaj, tur = 'success', secenekler = {}) {
     let kap = document.getElementById('toastKap');
     if (!kap) {
         kap = document.createElement('div');
@@ -48,9 +48,18 @@ function bildirim(mesaj, tur = 'success') {
     el.setAttribute('role', 'status');
     el.innerHTML = `<div class="d-flex"><div class="toast-body"></div>
         <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div>`;
-    el.querySelector('.toast-body').textContent = mesaj;
+    const govde = el.querySelector('.toast-body');
+    govde.textContent = mesaj;
+    if (secenekler.url) {
+        // Mesaj metni textContent ile yazılır (HTML enjeksiyonu olmaz); link ayrı bir eleman olarak eklenir
+        const a = document.createElement('a');
+        a.href = secenekler.url;
+        a.className = 'd-block mt-1 fw-semibold text-reset';
+        a.textContent = secenekler.baglanti || 'Görüntüle';
+        govde.appendChild(a);
+    }
     kap.appendChild(el);
-    const t = new bootstrap.Toast(el, { delay: 3000 });
+    const t = new bootstrap.Toast(el, { delay: secenekler.sure ?? 3000 });
     t.show();
     el.addEventListener('hidden.bs.toast', () => el.remove());
 }

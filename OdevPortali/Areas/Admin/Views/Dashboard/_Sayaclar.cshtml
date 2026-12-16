@@ -1,0 +1,15 @@
+@model DashboardViewModel
+@* Genel bakış sayaçları. SignalR "sayacGuncelle" gönderince bu parça Ozet action'ından yeniden çekilir. *@
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4 col-xl-3">
+        <a asp-controller="Teslim" asp-action="Index" class="stat vurgu d-block text-decoration-none">
+            <div class="stat-deger" data-sayac="bekleyen">@Model.BekleyenTeslim</div>
+            <div class="stat-ad">Notlandırılmayı bekleyen teslim</div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger" data-sayac="odev">@Model.ToplamOdev</div><div class="stat-ad">Ödev</div></div></div>
+    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger" data-sayac="ders">@Model.ToplamDers</div><div class="stat-ad">Ders</div></div></div>
+    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger" data-sayac="ogrenci">@Model.ToplamOgrenci</div><div class="stat-ad">Öğrenci</div></div></div>
+    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger" data-sayac="ogretmen">@Model.ToplamOgretmen</div><div class="stat-ad">Öğretmen</div></div></div>
+    <div class="col-6 col-md-4 col-xl"><div class="stat"><div class="stat-deger @(Model.GecTeslim > 0 ? "text-danger" : "")" data-sayac="gec">@Model.GecTeslim</div><div class="stat-ad">Geç teslim</div></div></div>
+</div>

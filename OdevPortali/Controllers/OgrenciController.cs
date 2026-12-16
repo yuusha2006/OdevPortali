@@ -17,11 +17,13 @@ public class OgrenciController : Controller
 
     private readonly IUnitOfWork _uow;
     private readonly IDosyaService _dosya;
+    private readonly IBildirimService _bildirim;
 
-    public OgrenciController(IUnitOfWork uow, IDosyaService dosya)
+    public OgrenciController(IUnitOfWork uow, IDosyaService dosya, IBildirimService bildirim)
     {
         _uow = uow;
         _dosya = dosya;
+        _bildirim = bildirim;
     }
 
     private int OgrenciId => User.GetUserId();
@@ -166,6 +168,10 @@ public class OgrenciController : Controller
             teslim.IsLate = simdi > odev.DueDate;
         teslim.Status = SubmissionStatus.Pending;
         await _uow.SaveAsync();
+
+        // SignalR: dersin öğretmeninin paneline anlık "yeni teslim" bildirimi, genel bakış sayaçları yenilenir
+        await _bildirim.YeniTeslimAsync(odev.Course.TeacherId, teslim.Id, odev.Id, odev.Title,
+            User.GetAdSoyad(), teslim.IsLate, yenidenYukleme: item.Teslim is not null);
 
         return Json(new
         {

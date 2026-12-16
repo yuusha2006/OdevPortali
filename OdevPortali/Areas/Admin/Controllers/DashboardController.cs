@@ -12,7 +12,16 @@ public class DashboardController : AdminBaseController
 
     public DashboardController(IUnitOfWork uow) => _uow = uow;
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index() => View(await OzetModelAsync());
+
+    /// <summary>
+    /// AJAX: sayaçlar ve son teslimlerin güncel hali (partial HTML). SignalR "sayacGuncelle" bildirimi
+    /// gelince genel bakış sayfası bunu çağırır; sayfa yenilenmeden yalnızca bu bölümler değişir.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Ozet() => PartialView("_Ozet", await OzetModelAsync());
+
+    private async Task<DashboardViewModel> OzetModelAsync()
     {
         var ogrId = OgretmenFiltresi;
 
@@ -42,7 +51,7 @@ public class DashboardController : AdminBaseController
                 }).ToList()
         };
 
-        return View(model);
+        return model;
     }
 
     /// <summary>

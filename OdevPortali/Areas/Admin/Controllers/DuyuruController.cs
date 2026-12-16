@@ -6,6 +6,7 @@ using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 using OdevPortali.Models.ViewModels;
 using OdevPortali.Repositories.Abstract;
+using OdevPortali.Services;
 
 namespace OdevPortali.Areas.Admin.Controllers;
 
@@ -14,7 +15,13 @@ public class DuyuruController : AdminBaseController
 {
     private readonly IUnitOfWork _uow;
 
-    public DuyuruController(IUnitOfWork uow) => _uow = uow;
+    private readonly IBildirimService _bildirim;
+
+    public DuyuruController(IUnitOfWork uow, IBildirimService bildirim)
+    {
+        _uow = uow;
+        _bildirim = bildirim;
+    }
 
     public async Task<IActionResult> Index()
     {
@@ -55,6 +62,18 @@ public class DuyuruController : AdminBaseController
             AuthorId = AktifKullaniciId
         });
         await _uow.SaveAsync();
+
+        // SignalR: ders duyurusu o derse kayıtlı öğrencilere, genel duyuru bütün öğrencilere anında bildirilir
+        if (model.DersId is int dersId)
+        {
+            var ders = await _uow.Courses.Query().Where(d => d.Id == dersId)
+                .Select(d => new { d.Code, Ogrenciler = d.Enrollments.Select(k => k.StudentId).ToList() })
+                .FirstAsync();
+            await _bildirim.YeniDuyuruAsync(ders.Ogrenciler, model.Baslik.Trim(), ders.Code);
+        }
+        else
+            await _bildirim.YeniDuyuruAsync(null, model.Baslik.Trim(), null);
+
         Basari("Duyuru yayınlandı.");
         return RedirectToAction(nameof(Index));
     }

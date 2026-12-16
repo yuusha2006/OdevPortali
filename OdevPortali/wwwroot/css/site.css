@@ -369,3 +369,25 @@ a { text-underline-offset: .2em; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Canlı (SignalR) ---------- */
+/* Üst bardaki çevrimiçi göstergesi: yeşil nokta, sayı SignalR ile güncellenir */
+.cevrimici { display: inline-flex; align-items: center; gap: .35rem; cursor: default; }
+.cevrimici-nokta {
+    width: .5rem; height: .5rem; border-radius: 50%;
+    background: var(--yesil);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--yesil) 20%, transparent);
+}
+/* Genel bakışta canlı güncellenen değer kısa bir an vurgulanır */
+.canli-vurgu { animation: canliVurgu 1.2s ease-out; }
+@keyframes canliVurgu {
+    from { box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 70%, transparent); }
+    to { box-shadow: 0 0 0 4px transparent; }
+}
+/* Tablo satırında kenar halkası yerine hafif arka plan */
+tr.canli-vurgu > td { animation: canliSatir 1.6s ease-out; }
+@keyframes canliSatir {
+    from { background-color: color-mix(in srgb, var(--amber) 22%, transparent); }
+    to { background-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .canli-vurgu, tr.canli-vurgu > td { animation: none; } }

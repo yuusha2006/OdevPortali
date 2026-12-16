@@ -48,6 +48,8 @@ public class KullaniciController : AdminBaseController
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AktiflikDegistir([FromBody] AktiflikViewModel model)
     {
+        if (model is null) // gövde geçerli JSON değilse model bağlanamaz
+            return BadRequest(new { basarili = false, mesaj = "Geçersiz istek." });
         var k = await _userManager.FindByIdAsync(model.Id.ToString());
         if (k is null) return NotFound(new { basarili = false, mesaj = "Kullanıcı bulunamadı." });
         if (k.Id == AktifKullaniciId)

@@ -14,11 +14,13 @@ public class TeslimController : AdminBaseController
 {
     private readonly IUnitOfWork _uow;
     private readonly IDosyaService _dosya;
+    private readonly IBildirimService _bildirim;
 
-    public TeslimController(IUnitOfWork uow, IDosyaService dosya)
+    public TeslimController(IUnitOfWork uow, IDosyaService dosya, IBildirimService bildirim)
     {
         _uow = uow;
         _dosya = dosya;
+        _bildirim = bildirim;
     }
 
     /// <summary>Ödev bazında teslim özetleri.</summary>
@@ -67,6 +69,8 @@ public class TeslimController : AdminBaseController
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Notlandir([FromBody] NotlandirViewModel model)
     {
+        if (model is null) // gövde geçerli JSON değilse model bağlanamaz
+            return BadRequest(new { basarili = false, mesaj = "Geçersiz istek." });
         var teslim = await _uow.Submissions.Query()
             .Include(t => t.Assignment).ThenInclude(o => o.Course)
             .FirstOrDefaultAsync(t => t.Id == model.TeslimId);
@@ -95,6 +99,10 @@ public class TeslimController : AdminBaseController
         teslim.Feedback = geriBildirim;
         teslim.GradedAt = DateTime.Now;
         await _uow.SaveAsync();
+
+        // SignalR: öğrenciye "notun verildi" veya "ödevin iade edildi" bildirimi, panel sayaçları yenilenir
+        await _bildirim.TeslimDegerlendirildiAsync(teslim.StudentId, teslim.AssignmentId, teslim.Assignment.Title,
+            model.IadeEt, teslim.Score, teslim.Assignment.MaxScore);
 
         return Json(new
         {

@@ -27,6 +27,10 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 // Dosya yükleme servisi
 builder.Services.AddSingleton<IDosyaService, DosyaService>();
 
+// ---------- SignalR (canlı bildirimler) ----------
+builder.Services.AddSignalR();
+builder.Services.AddScoped<IBildirimService, BildirimService>();
+
 // AJAX isteklerinde anti-forgery token header ile gönderilir
 builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 
@@ -115,6 +119,9 @@ app.MapControllerRoute(
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+// SignalR hub adresi: tarayıcıdaki canli.js buraya bağlanır
+app.MapHub<OdevPortali.Hubs.BildirimHub>("/hubs/bildirim");
 
 // Migration + demo veriler
 await DbSeeder.SeedAsync(app.Services);
