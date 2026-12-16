@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 
 namespace OdevPortali.Data;
@@ -56,6 +57,19 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int,
             e.HasOne(x => x.User).WithMany(u => u.UserRoles).HasForeignKey(x => x.UserId).IsRequired();
             e.HasOne(x => x.Role).WithMany(r => r.UserRoles).HasForeignKey(x => x.RoleId).IsRequired();
         });
+
+        // ---------- Rol yetkileri (AspNetRoleClaims) ----------
+        // Öğretmenin varsayılan yetkileri. Admin bütün yetkilere sahip sayıldığı için kaydı yoktur;
+        // öğrenci paneli kullanmaz. Rol yönetimi sayfasından değiştirilebilir.
+        string[] ogretmenYetkileri =
+            { Yetkiler.PanelGiris, Yetkiler.DersYonet, Yetkiler.OdevYonet, Yetkiler.TeslimNotlandir, Yetkiler.DuyuruYonet };
+        modelBuilder.Entity<IdentityRoleClaim<int>>().HasData(ogretmenYetkileri.Select((y, i) => new IdentityRoleClaim<int>
+        {
+            Id = i + 1,
+            RoleId = (int)Role.Teacher,
+            ClaimType = Yetkiler.ClaimTuru,
+            ClaimValue = y
+        }));
 
         // ---------- Course (Dersler) ----------
         modelBuilder.Entity<Course>(e =>

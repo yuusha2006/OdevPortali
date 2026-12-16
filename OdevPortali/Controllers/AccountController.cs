@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using OdevPortali.Extensions;
+using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 using OdevPortali.Models.ViewModels;
 using OdevPortali.Repositories.Abstract;
@@ -70,10 +71,8 @@ public class AccountController : Controller
         if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
             return Redirect(model.ReturnUrl);
 
-        var roller = await _userManager.GetRolesAsync(kullanici);
-        return roller.Contains(nameof(Role.Admin)) || roller.Contains(nameof(Role.Teacher))
-            ? RedirectToAction("Index", "Dashboard", new { area = "Admin" })
-            : RedirectToAction("Index", "Home");
+        // Yönlendirme için kullanıcının claim'leri (rol + yetkiler) üretilir; cookie'ye yazılanla aynıdır
+        return YonlendirRoleGore(await _signInManager.CreateUserPrincipalAsync(kullanici));
     }
 
     [HttpGet]
@@ -189,7 +188,9 @@ public class AccountController : Controller
             Bilgi = bilgi,
             Email = k.Email ?? "",
             RolAdi = roller.Contains(nameof(Role.Admin)) ? "Yönetici"
-                   : roller.Contains(nameof(Role.Teacher)) ? "Öğretmen" : "Öğrenci",
+                   : roller.Contains(nameof(Role.Teacher)) ? "Öğretmen"
+                   : roller.Contains(nameof(Role.Student)) ? "Öğrenci"
+                   : string.Join(", ", roller), // rol yönetiminden eklenen özel roller adıyla gösterilir
             OgrenciNo = k.StudentNumber,
             KayitTarihi = k.CreatedAt
         };
@@ -212,7 +213,7 @@ public class AccountController : Controller
 
     private IActionResult YonlendirRoleGore(ClaimsPrincipal user)
     {
-        if (user.IsInRole(nameof(Role.Admin)) || user.IsInRole(nameof(Role.Teacher)))
+        if (user.YetkisiVar(Yetkiler.PanelGiris))
             return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
         return RedirectToAction("Index", "Home");
     }

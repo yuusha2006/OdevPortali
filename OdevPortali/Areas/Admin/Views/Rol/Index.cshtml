@@ -1,0 +1,81 @@
+@model List<RolListeItem>
+@{
+    // Yetki kodu -> ekranda görünen ad
+    var yetkiAdlari = Yetkiler.Tumu.ToDictionary(y => y.Kod, y => y.Ad);
+}
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <p class="text-muted mb-0" style="max-width: 70ch">
+        Her rolün yönetim panelinde neleri yapabileceğini buradan belirlersiniz. Kullanıcıya rol vermek için
+        <a asp-controller="Kullanici" asp-action="Index">Kullanıcılar</a> sayfasını kullanın.
+    </p>
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Yeni Rol</a>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Rol</th><th>Yetkiler</th><th class="text-center">Kullanıcı</th>
+                    <th class="text-end">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td style="min-width: 14rem">
+                            <div class="fw-semibold">
+                                @r.Ad
+                                @if (r.SistemRolu)
+                                {
+                                    <span class="badge text-bg-light border ms-1" title="Sistem rolü: adı değiştirilemez, silinemez">Sistem</span>
+                                }
+                            </div>
+                            @if (!string.IsNullOrEmpty(r.Aciklama))
+                            {
+                                <div class="small text-secondary">@r.Aciklama</div>
+                            }
+                        </td>
+                        <td>
+                            @if (r.TumYetkiler)
+                            {
+                                <span class="badge text-bg-dark">Bütün yetkiler</span>
+                            }
+                            else if (!r.Yetkiler.Any())
+                            {
+                                <span class="small text-secondary">Panel yetkisi yok</span>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var y in r.Yetkiler)
+                                    {
+                                        <span class="badge text-bg-primary bg-opacity-75">@(yetkiAdlari.GetValueOrDefault(y, y))</span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td class="text-center">
+                            <a asp-controller="Kullanici" asp-action="Index" asp-route-rol="@r.Ad"
+                               title="@r.Ad rolündeki kullanıcıları listele">@r.KullaniciSayisi</a>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@r.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            @if (!r.SistemRolu)
+                            {
+                                <form asp-action="Delete" asp-route-id="@r.Id" method="post" class="d-inline"
+                                      data-onay="'@r.Ad' rolü silinsin mi?">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil"><i class="bi bi-trash"></i></button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

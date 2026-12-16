@@ -1,12 +1,15 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 using OdevPortali.Models.ViewModels;
 using OdevPortali.Repositories.Abstract;
 
 namespace OdevPortali.Areas.Admin.Controllers;
 
+[Authorize(Policy = Yetkiler.DersYonet)]
 public class DersController : AdminBaseController
 {
     private readonly IUnitOfWork _uow;
@@ -16,7 +19,7 @@ public class DersController : AdminBaseController
     public async Task<IActionResult> Index()
     {
         var dersler = await _uow.Courses.Query()
-            .Where(d => AdminMi || d.TeacherId == AktifKullaniciId)
+            .Where(d => TumDerslereErisim || d.TeacherId == AktifKullaniciId)
             .Include(d => d.Teacher)
             .Include(d => d.Enrollments)
             .Include(d => d.Assignments)
@@ -37,7 +40,7 @@ public class DersController : AdminBaseController
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(DersFormViewModel model)
     {
-        if (!AdminMi) model.OgretmenId = AktifKullaniciId;
+        if (!TumDerslereErisim) model.OgretmenId = AktifKullaniciId;
         await Dogrula(model);
         if (!ModelState.IsValid)
         {
@@ -83,7 +86,7 @@ public class DersController : AdminBaseController
         if (!YetkiliMi(ders)) return Forbid();
 
         model.Id = id;
-        if (!AdminMi) model.OgretmenId = ders.TeacherId;
+        if (!TumDerslereErisim) model.OgretmenId = ders.TeacherId;
         await Dogrula(model);
         if (!ModelState.IsValid)
         {
@@ -187,7 +190,7 @@ public class DersController : AdminBaseController
 
     // ---------- Yardımcılar ----------
 
-    private bool YetkiliMi(Course ders) => AdminMi || ders.TeacherId == AktifKullaniciId;
+    private bool YetkiliMi(Course ders) => TumDerslereErisim || ders.TeacherId == AktifKullaniciId;
 
     private async Task Dogrula(DersFormViewModel model)
     {

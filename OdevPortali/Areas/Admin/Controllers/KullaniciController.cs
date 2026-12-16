@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using OdevPortali.Models;
 using OdevPortali.Models.Entities;
@@ -9,32 +10,38 @@ using OdevPortali.Repositories.Abstract;
 
 namespace OdevPortali.Areas.Admin.Controllers;
 
-/// <summary>Kullanıcı yönetimi yalnızca Admin rolüne açıktır.</summary>
-[Authorize(Policy = "AdminPolicy")]
+/// <summary>
+/// Kullanıcı yönetimi "Kullanici.Yonet" yetkisi isteyen sayfalardır. Kullanıcı ekleme, şifre ve rol
+/// işlemleri Identity'nin UserManager sınıfıyla yapılır; roller AspNetRoles tablosundan listelenir.
+/// </summary>
+[Authorize(Policy = Yetkiler.KullaniciYonet)]
 public class KullaniciController : AdminBaseController
 {
     private readonly IUnitOfWork _uow;
     private readonly UserManager<AppUser> _userManager;
+    private readonly RoleManager<AppRole> _roleManager;
 
-    public KullaniciController(IUnitOfWork uow, UserManager<AppUser> userManager)
+    public KullaniciController(IUnitOfWork uow, UserManager<AppUser> userManager, RoleManager<AppRole> roleManager)
     {
         _uow = uow;
         _userManager = userManager;
+        _roleManager = roleManager;
     }
 
     private const int SayfaBoyutu = 10;
 
-    public async Task<IActionResult> Index(string? q, Role? rol, int sayfa = 1)
+    public async Task<IActionResult> Index(string? q, string? rol, int sayfa = 1)
     {
         ViewData["Title"] = "Kullanıcılar";
         ViewBag.Q = q;
         ViewBag.Rol = rol;
+        ViewBag.Roller = await RolListesiAsync(rol);
         return View(await Ara(q, rol, sayfa));
     }
 
     /// <summary>AJAX: canlı arama ve sayfa geçişi; yalnızca tablo + sayfalama partial'ını döner.</summary>
     [HttpGet]
-    public async Task<IActionResult> Liste(string? q, Role? rol, int sayfa = 1) =>
+    public async Task<IActionResult> Liste(string? q, string? rol, int sayfa = 1) =>
         PartialView("_KullaniciListesi", await Ara(q, rol, sayfa));
 
     /// <summary>AJAX: aktif/pasif durumunu değiştirir.</summary>
@@ -53,10 +60,12 @@ public class KullaniciController : AdminBaseController
         return Json(new { basarili = true, aktif = k.IsActive, mesaj = $"{k.FullName} {(k.IsActive ? "aktif" : "pasif")} yapıldı." });
     }
 
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
         ViewData["Title"] = "Yeni Kullanıcı";
-        return View("Form", new KullaniciFormViewModel());
+        var model = new KullaniciFormViewModel();
+        model.Roller = await RolListesiAsync(model.Rol);
+        return View("Form", model);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -65,22 +74,18 @@ public class KullaniciController : AdminBaseController
         if (string.IsNullOrWhiteSpace(model.Sifre))
             ModelState.AddModelError(nameof(model.Sifre), "Yeni kullanıcı için şifre zorunludur.");
         await Dogrula(model);
-        if (!ModelState.IsValid)
-        {
-            ViewData["Title"] = "Yeni Kullanıcı";
-            return View("Form", model);
-        }
+        if (!ModelState.IsValid) return await FormaDon(model, "Yeni Kullanıcı");
 
         var k = new AppUser();
         Aktar(model, k);
+        // CreateAsync şifreyi hash'ler; ardından kullanıcı seçilen role eklenir (AspNetUserRoles)
         var sonuc = await _userManager.CreateAsync(k, model.Sifre!);
         if (sonuc.Succeeded)
-            sonuc = await _userManager.AddToRoleAsync(k, model.Rol.ToString());
+            sonuc = await _userManager.AddToRoleAsync(k, model.Rol);
         if (!sonuc.Succeeded)
         {
             HatalariEkle(sonuc);
-            ViewData["Title"] = "Yeni Kullanıcı";
-            return View("Form", model);
+            return await FormaDon(model, "Yeni Kullanıcı");
         }
         Basari("Kullanıcı oluşturuldu.");
         return RedirectToAction(nameof(Index));
@@ -90,12 +95,12 @@ public class KullaniciController : AdminBaseController
     {
         var k = await _userManager.FindByIdAsync(id.ToString());
         if (k is null) return NotFound();
-        ViewData["Title"] = "Kullanıcıyı Düzenle";
-        return View("Form", new KullaniciFormViewModel
+        var model = new KullaniciFormViewModel
         {
             Id = k.Id, AdSoyad = k.FullName, Email = k.Email ?? "", Rol = await AnaRolAsync(k),
             OgrenciNo = k.StudentNumber, AktifMi = k.IsActive
-        });
+        };
+        return await FormaDon(model, "Kullanıcıyı Düzenle");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -105,16 +110,12 @@ public class KullaniciController : AdminBaseController
         if (k is null) return NotFound();
 
         model.Id = id;
-        if (id == AktifKullaniciId && (model.Rol != Role.Admin || !model.AktifMi))
+        var eskiRol = await AnaRolAsync(k);
+        if (id == AktifKullaniciId && (model.Rol != eskiRol || !model.AktifMi))
             ModelState.AddModelError(string.Empty, "Kendi rolünüzü değiştiremez veya hesabınızı pasif yapamazsınız.");
         await Dogrula(model);
-        if (!ModelState.IsValid)
-        {
-            ViewData["Title"] = "Kullanıcıyı Düzenle";
-            return View("Form", model);
-        }
+        if (!ModelState.IsValid) return await FormaDon(model, "Kullanıcıyı Düzenle");
 
-        var eskiRol = await AnaRolAsync(k);
         var pasiflesti = k.IsActive && !model.AktifMi;
         Aktar(model, k);
         var sonuc = await _userManager.UpdateAsync(k);
@@ -123,7 +124,7 @@ public class KullaniciController : AdminBaseController
         if (sonuc.Succeeded && eskiRol != model.Rol)
         {
             sonuc = await _userManager.RemoveFromRolesAsync(k, await _userManager.GetRolesAsync(k));
-            if (sonuc.Succeeded) sonuc = await _userManager.AddToRoleAsync(k, model.Rol.ToString());
+            if (sonuc.Succeeded) sonuc = await _userManager.AddToRoleAsync(k, model.Rol);
         }
         // Yeni şifre girildiyse eskisi kaldırılıp yenisi hash'lenerek eklenir
         if (sonuc.Succeeded && !string.IsNullOrWhiteSpace(model.Sifre))
@@ -134,11 +135,11 @@ public class KullaniciController : AdminBaseController
         if (!sonuc.Succeeded)
         {
             HatalariEkle(sonuc);
-            ViewData["Title"] = "Kullanıcıyı Düzenle";
-            return View("Form", model);
+            return await FormaDon(model, "Kullanıcıyı Düzenle");
         }
-        // Rol değişikliği, pasifleştirme veya şifre değişikliği açık oturumlara yansısın
-        if (pasiflesti || eskiRol != model.Rol) await _userManager.UpdateSecurityStampAsync(k);
+        // Pasifleştirilen kullanıcının açık oturumu SecurityStamp değişince kapanır.
+        // Rol değişikliği ise oturumu kapatmadan, claim'ler 1 dakikada bir yenilendiği için kendiliğinden yansır.
+        if (pasiflesti) await _userManager.UpdateSecurityStampAsync(k);
 
         Basari("Kullanıcı güncellendi.");
         return RedirectToAction(nameof(Index));
@@ -147,19 +148,16 @@ public class KullaniciController : AdminBaseController
     // ---------- Yardımcılar ----------
 
     /// <summary>Filtreyi uygular ve generic repository'nin GetPagedAsync metoduyla tek sayfa getirir.</summary>
-    private Task<PagedList<AppUser>> Ara(string? q, Role? rol, int sayfa)
+    private Task<PagedList<AppUser>> Ara(string? q, string? rol, int sayfa)
     {
         q = q?.Trim();
         return _uow.Users.GetPagedAsync(sayfa, SayfaBoyutu, sorgu =>
         {
-            if (rol.HasValue)
-            {
-                var rolAdi = rol.Value.ToString();
-                sorgu = sorgu.Where(k => k.UserRoles.Any(ur => ur.Role.Name == rolAdi));
-            }
+            if (!string.IsNullOrEmpty(rol))
+                sorgu = sorgu.Where(k => k.UserRoles.Any(ur => ur.Role.Name == rol));
             if (!string.IsNullOrEmpty(q))
                 sorgu = sorgu.Where(k => k.FullName.Contains(q) || k.Email!.Contains(q) || (k.StudentNumber != null && k.StudentNumber.Contains(q)));
-            // Rol Id'leri: 1 Admin, 2 Teacher, 3 Student; önce yöneticiler, sonra öğretmenler listelenir
+            // Rol Id'leri: 1 Admin, 2 Teacher, 3 Student, sonrakiler özel roller; önce yöneticiler listelenir
             return sorgu
                 .Include(k => k.UserRoles).ThenInclude(ur => ur.Role)
                 .OrderBy(k => k.UserRoles.Min(ur => (int?)ur.RoleId) ?? int.MaxValue)
@@ -167,13 +165,32 @@ public class KullaniciController : AdminBaseController
         });
     }
 
-    /// <summary>Kullanıcının sistem rolü (birden fazlaysa en yetkilisi).</summary>
-    private async Task<Role> AnaRolAsync(AppUser k)
+    /// <summary>Rol seçim kutusu: AspNetRoles tablosundaki bütün roller (Türkçe açıklamasıyla).</summary>
+    private async Task<List<SelectListItem>> RolListesiAsync(string? secili) =>
+        (await _roleManager.Roles.OrderBy(r => r.Id).ToListAsync())
+            .Select(r => new SelectListItem(RolGorunenAd(r), r.Name, r.Name == secili))
+            .ToList();
+
+    public static string RolGorunenAd(AppRole r) => r.Name switch
     {
-        var roller = await _userManager.GetRolesAsync(k);
-        return roller.Contains(nameof(Role.Admin)) ? Role.Admin
-             : roller.Contains(nameof(Role.Teacher)) ? Role.Teacher : Role.Student;
+        nameof(Role.Admin) => "Admin",
+        nameof(Role.Teacher) => "Öğretmen",
+        nameof(Role.Student) => "Öğrenci",
+        _ => r.Name ?? ""
+    };
+
+    private async Task<IActionResult> FormaDon(KullaniciFormViewModel model, string baslik)
+    {
+        ViewData["Title"] = baslik;
+        model.Roller = await RolListesiAsync(model.Rol);
+        return View("Form", model);
     }
+
+    /// <summary>Kullanıcının rolü (birden fazlaysa en düşük Id'li, yani en yetkili sistem rolü).</summary>
+    private async Task<string> AnaRolAsync(AppUser k) =>
+        await _uow.Users.Query().Where(u => u.Id == k.Id)
+            .SelectMany(u => u.UserRoles).OrderBy(ur => ur.RoleId).Select(ur => ur.Role.Name!)
+            .FirstOrDefaultAsync() ?? nameof(Role.Student);
 
     private void HatalariEkle(IdentityResult sonuc)
     {
@@ -188,11 +205,14 @@ public class KullaniciController : AdminBaseController
 
     private async Task Dogrula(KullaniciFormViewModel model)
     {
+        if (!await _roleManager.RoleExistsAsync(model.Rol))
+            ModelState.AddModelError(nameof(model.Rol), "Geçerli bir rol seçiniz.");
+
         var email = model.Email?.Trim().ToUpperInvariant();
         if (email is not null && await _uow.Users.AnyAsync(k => k.NormalizedEmail == email && k.Id != model.Id))
             ModelState.AddModelError(nameof(model.Email), "Bu e-posta başka bir kullanıcıda kayıtlı.");
 
-        if (model.Rol == Role.Student)
+        if (model.Rol == nameof(Role.Student))
         {
             if (string.IsNullOrWhiteSpace(model.OgrenciNo))
                 ModelState.AddModelError(nameof(model.OgrenciNo), "Öğrenci için öğrenci numarası zorunludur.");
@@ -206,7 +226,7 @@ public class KullaniciController : AdminBaseController
         k.FullName = m.AdSoyad.Trim();
         k.Email = m.Email.Trim().ToLowerInvariant();
         k.UserName = k.Email; // kullanıcı adı = e-posta (UserManager normalize alanları kendisi doldurur)
-        k.StudentNumber = m.Rol == Role.Student ? m.OgrenciNo?.Trim() : null;
+        k.StudentNumber = m.Rol == nameof(Role.Student) ? m.OgrenciNo?.Trim() : null;
         k.IsActive = m.AktifMi;
     }
 }

@@ -1,12 +1,15 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 using OdevPortali.Models.ViewModels;
 using OdevPortali.Repositories.Abstract;
 
 namespace OdevPortali.Areas.Admin.Controllers;
 
+[Authorize(Policy = Yetkiler.DuyuruYonet)]
 public class DuyuruController : AdminBaseController
 {
     private readonly IUnitOfWork _uow;
@@ -17,7 +20,7 @@ public class DuyuruController : AdminBaseController
     {
         // Öğretmen: kendi derslerinin duyuruları. Admin: hepsi.
         var duyurular = await _uow.Announcements.Query()
-            .Where(d => AdminMi || (d.Course != null && d.Course.TeacherId == AktifKullaniciId))
+            .Where(d => TumDerslereErisim || (d.Course != null && d.Course.TeacherId == AktifKullaniciId))
             .Include(d => d.Course)
             .Include(d => d.Author)
             .OrderByDescending(d => d.CreatedAt)
@@ -113,23 +116,23 @@ public class DuyuruController : AdminBaseController
     private Task<Announcement?> Getir(int id) =>
         _uow.Announcements.Query().Include(d => d.Course).FirstOrDefaultAsync(d => d.Id == id);
 
-    private bool YetkiliMi(Announcement d) => AdminMi || (d.Course is not null && d.Course.TeacherId == AktifKullaniciId);
+    private bool YetkiliMi(Announcement d) => TumDerslereErisim || (d.Course is not null && d.Course.TeacherId == AktifKullaniciId);
 
     private async Task Dogrula(DuyuruFormViewModel model)
     {
         if (model.DersId is null)
         {
             // Genel (site geneli) duyuruyu yalnızca Admin yayınlayabilir
-            if (!AdminMi) ModelState.AddModelError(nameof(model.DersId), "Bir ders seçiniz.");
+            if (!TumDerslereErisim) ModelState.AddModelError(nameof(model.DersId), "Bir ders seçiniz.");
             return;
         }
-        if (!await _uow.Courses.AnyAsync(d => d.Id == model.DersId && (AdminMi || d.TeacherId == AktifKullaniciId)))
+        if (!await _uow.Courses.AnyAsync(d => d.Id == model.DersId && (TumDerslereErisim || d.TeacherId == AktifKullaniciId)))
             ModelState.AddModelError(nameof(model.DersId), "Geçerli bir ders seçiniz.");
     }
 
     private async Task<List<SelectListItem>> DersSecenekleri() =>
         await _uow.Courses.Query()
-            .Where(d => AdminMi || d.TeacherId == AktifKullaniciId)
+            .Where(d => TumDerslereErisim || d.TeacherId == AktifKullaniciId)
             .OrderBy(d => d.Code)
             .Select(d => new SelectListItem($"{d.Code} - {d.Name}", d.Id.ToString()))
             .ToListAsync();

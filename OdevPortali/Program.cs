@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using OdevPortali.Data;
+using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 using OdevPortali.Repositories.Abstract;
 using OdevPortali.Repositories.Concrete;
@@ -70,9 +71,14 @@ builder.Services.ConfigureApplicationCookie(options =>
 // ---------- Yetkilendirme politikaları ----------
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("AdminPolicy", p => p.RequireRole(nameof(Role.Admin)));
-    options.AddPolicy("PanelPolicy", p => p.RequireRole(nameof(Role.Admin), nameof(Role.Teacher)));
+    // Öğrenci arayüzü role göre korunur
     options.AddPolicy("OgrenciPolicy", p => p.RequireRole(nameof(Role.Student)));
+
+    // Yönetim paneli yetkiye göre korunur: her yetki için aynı adda bir politika.
+    // Admin her zaman geçer; diğer roller için rolüne verilen "Yetki" claim'i aranır (AspNetRoleClaims).
+    foreach (var yetki in Yetkiler.Tumu)
+        options.AddPolicy(yetki.Kod, p => p.RequireAssertion(c =>
+            c.User.IsInRole(nameof(Role.Admin)) || c.User.HasClaim(Yetkiler.ClaimTuru, yetki.Kod)));
 });
 
 var app = builder.Build();

@@ -45,7 +45,7 @@
                     <ul class="navbar-nav align-items-lg-center gap-lg-2">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            @if (User.IsInRole("Admin") || User.IsInRole("Teacher"))
+                            @if (User.YetkisiVar(Yetkiler.PanelGiris))
                             {
                                 <li class="nav-item">
                                     <a class="nav-link" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">

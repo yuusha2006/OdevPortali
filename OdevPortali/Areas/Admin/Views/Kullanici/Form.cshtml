@@ -19,11 +19,9 @@
                 </div>
                 <div class="col-md-4">
                     <label asp-for="Rol" class="form-label"></label>
-                    <select asp-for="Rol" class="form-select" id="rolSecim">
-                        <option value="Student">Öğrenci</option>
-                        <option value="Teacher">Öğretmen</option>
-                        <option value="Admin">Admin</option>
-                    </select>
+                    @* Seçenekler AspNetRoles tablosundan gelir; rol yönetiminden eklenen roller de listelenir *@
+                    <select asp-for="Rol" asp-items="Model.Roller" class="form-select" id="rolSecim"></select>
+                    <span asp-validation-for="Rol" class="text-danger small"></span>
                 </div>
                 <div class="col-md-4" id="ogrenciNoAlani">
                     <label asp-for="OgrenciNo" class="form-label"></label>
@@ -56,7 +54,7 @@
     <script>
         const rolSecim = document.getElementById('rolSecim');
         const noAlani = document.getElementById('ogrenciNoAlani');
-        const guncelle = () => noAlani.classList.toggle('d-none', rolSecim.value !== 'Ogrenci');
+        const guncelle = () => noAlani.classList.toggle('d-none', rolSecim.value !== 'Student');
         rolSecim.addEventListener('change', guncelle);
         guncelle();
     </script>

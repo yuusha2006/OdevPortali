@@ -2,7 +2,8 @@
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     string Aktif(string c) => string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) ? "active" : "";
     string? Sayfa(string c) => string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) ? "page" : null;
-    var adminMi = User.IsInRole("Admin");
+    // Menüde yalnızca kullanıcının yetkisi olan sayfalar görünür (asıl kontrol controller'daki [Authorize])
+    bool Yetki(string y) => User.YetkisiVar(y);
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -35,24 +36,45 @@
             </a>
 
             <div class="menu-baslik">Eğitim</div>
-            <a class="nav-link @Aktif("Ders")" aria-current="@Sayfa("Ders")" asp-area="Admin" asp-controller="Ders" asp-action="Index">
-                <i class="bi bi-book me-2"></i>Dersler
-            </a>
-            <a class="nav-link @Aktif("Odev")" aria-current="@Sayfa("Odev")" asp-area="Admin" asp-controller="Odev" asp-action="Index">
-                <i class="bi bi-file-earmark-text me-2"></i>Ödevler
-            </a>
-            <a class="nav-link @Aktif("Teslim")" aria-current="@Sayfa("Teslim")" asp-area="Admin" asp-controller="Teslim" asp-action="Index">
-                <i class="bi bi-inbox me-2"></i>Teslimler
-            </a>
-            <a class="nav-link @Aktif("Duyuru")" aria-current="@Sayfa("Duyuru")" asp-area="Admin" asp-controller="Duyuru" asp-action="Index">
-                <i class="bi bi-megaphone me-2"></i>Duyurular
-            </a>
+            @if (Yetki(Yetkiler.DersYonet))
+            {
+                <a class="nav-link @Aktif("Ders")" aria-current="@Sayfa("Ders")" asp-area="Admin" asp-controller="Ders" asp-action="Index">
+                    <i class="bi bi-book me-2"></i>Dersler
+                </a>
+            }
+            @if (Yetki(Yetkiler.OdevYonet))
+            {
+                <a class="nav-link @Aktif("Odev")" aria-current="@Sayfa("Odev")" asp-area="Admin" asp-controller="Odev" asp-action="Index">
+                    <i class="bi bi-file-earmark-text me-2"></i>Ödevler
+                </a>
+            }
+            @if (Yetki(Yetkiler.TeslimNotlandir))
+            {
+                <a class="nav-link @Aktif("Teslim")" aria-current="@Sayfa("Teslim")" asp-area="Admin" asp-controller="Teslim" asp-action="Index">
+                    <i class="bi bi-inbox me-2"></i>Teslimler
+                </a>
+            }
+            @if (Yetki(Yetkiler.DuyuruYonet))
+            {
+                <a class="nav-link @Aktif("Duyuru")" aria-current="@Sayfa("Duyuru")" asp-area="Admin" asp-controller="Duyuru" asp-action="Index">
+                    <i class="bi bi-megaphone me-2"></i>Duyurular
+                </a>
+            }
 
-            @if (adminMi)
+            @if (Yetki(Yetkiler.KullaniciYonet) || Yetki(Yetkiler.RolYonet))
             {
                 <div class="menu-baslik">Sistem</div>
+            }
+            @if (Yetki(Yetkiler.KullaniciYonet))
+            {
                 <a class="nav-link @Aktif("Kullanici")" aria-current="@Sayfa("Kullanici")" asp-area="Admin" asp-controller="Kullanici" asp-action="Index">
                     <i class="bi bi-people me-2"></i>Kullanıcılar
+                </a>
+            }
+            @if (Yetki(Yetkiler.RolYonet))
+            {
+                <a class="nav-link @Aktif("Rol")" aria-current="@Sayfa("Rol")" asp-area="Admin" asp-controller="Rol" asp-action="Index">
+                    <i class="bi bi-shield-lock me-2"></i>Roller ve yetkiler
                 </a>
             }
 
@@ -75,7 +97,7 @@
             <div class="dropdown">
                 <button class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                     <span class="d-none d-sm-inline">@User.GetAdSoyad()</span>
-                    <span class="small text-secondary ms-1">@(adminMi ? "Admin" : "Öğretmen")</span>
+                    <span class="small text-secondary ms-1">@(User.IsInRole("Admin") ? "Admin" : User.IsInRole("Teacher") ? "Öğretmen" : User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                     <li><a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="Profil"><i class="bi bi-person me-2"></i>Profilim</a></li>

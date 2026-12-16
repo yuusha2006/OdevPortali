@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using OdevPortali.Models.Entities;
 
 namespace OdevPortali.Models.ViewModels;
@@ -17,8 +19,14 @@ public class KullaniciFormViewModel
     [Display(Name = "E-posta")]
     public string Email { get; set; } = null!;
 
+    /// <summary>AspNetRoles tablosundaki rol adı (Admin, Teacher, Student veya özel bir rol).</summary>
+    [Required(ErrorMessage = "Rol seçiniz.")]
     [Display(Name = "Rol")]
-    public Role Rol { get; set; } = Role.Student;
+    public string Rol { get; set; } = nameof(Role.Student);
+
+    /// <summary>Rol seçim kutusunun seçenekleri (formdan gelmez, controller doldurur).</summary>
+    [ValidateNever]
+    public List<SelectListItem> Roller { get; set; } = new();
 
     [StringLength(20)]
     [Display(Name = "Öğrenci No")]

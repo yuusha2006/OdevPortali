@@ -1,0 +1,66 @@
+@model RolFormViewModel
+@{
+    var yeni = Model.Id == 0;
+}
+<div class="card" style="max-width: 760px">
+    <div class="card-body p-4">
+        <form asp-action="@(yeni ? "Create" : "Edit")" asp-route-id="@(yeni ? null : Model.Id)" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label asp-for="Ad" class="form-label"></label>
+                    @if (Model.SistemRolu)
+                    {
+                        <input asp-for="Ad" class="form-control" readonly aria-describedby="adNot" />
+                        <div id="adNot" class="form-text">Sistem rolünün adı değiştirilemez.</div>
+                    }
+                    else
+                    {
+                        <input asp-for="Ad" class="form-control" placeholder="ör. Asistan" />
+                    }
+                    <span asp-validation-for="Ad" class="text-danger small"></span>
+                </div>
+                <div class="col-md-7">
+                    <label asp-for="Aciklama" class="form-label"></label>
+                    <input asp-for="Aciklama" class="form-control" placeholder="Bu rol ne için kullanılıyor?" />
+                    <span asp-validation-for="Aciklama" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <fieldset class="mt-4">
+                <legend class="h6 mb-1">Yetkiler</legend>
+                @if (Model.TumYetkiler)
+                {
+                    <p class="text-secondary small mb-0">Admin rolü her zaman bütün yetkilere sahiptir; yetkileri değiştirilemez.</p>
+                }
+                else
+                {
+                    <p class="text-secondary small mb-3">Panel sayfalarına erişim için "Yönetim paneline giriş" de işaretli olmalıdır.</p>
+                    <div class="list-group">
+                        @foreach (var y in Yetkiler.Tumu)
+                        {
+                            var id = "yetki-" + y.Kod.Replace(".", "-");
+                            <label class="list-group-item d-flex gap-3 align-items-start" for="@id">
+                                <input class="form-check-input flex-shrink-0 mt-1" type="checkbox" id="@id"
+                                       name="SeciliYetkiler" value="@y.Kod" checked="@Model.SeciliYetkiler.Contains(y.Kod)" />
+                                <span>
+                                    <span class="fw-semibold d-block">@y.Ad</span>
+                                    <span class="small text-secondary">@y.Aciklama</span>
+                                </span>
+                            </label>
+                        }
+                    </div>
+                }
+            </fieldset>
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">@(yeni ? "Rolü oluştur" : "Kaydet")</button>
+                <a asp-action="Index" class="btn btn-light">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

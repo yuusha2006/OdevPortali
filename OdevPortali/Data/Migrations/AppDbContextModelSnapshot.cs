@@ -44,6 +44,43 @@ namespace OdevPortali.Data.Migrations
                     b.HasIndex("RoleId");
 
                     b.ToTable("AspNetRoleClaims", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ClaimType = "Yetki",
+                            ClaimValue = "Panel.Giris",
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ClaimType = "Yetki",
+                            ClaimValue = "Ders.Yonet",
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            ClaimType = "Yetki",
+                            ClaimValue = "Odev.Yonet",
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 4,
+                            ClaimType = "Yetki",
+                            ClaimValue = "Teslim.Notlandir",
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 5,
+                            ClaimType = "Yetki",
+                            ClaimValue = "Duyuru.Yonet",
+                            RoleId = 2
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>

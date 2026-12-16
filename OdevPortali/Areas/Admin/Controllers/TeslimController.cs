@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 using OdevPortali.Models.ViewModels;
 using OdevPortali.Repositories.Abstract;
@@ -7,6 +9,7 @@ using OdevPortali.Services;
 
 namespace OdevPortali.Areas.Admin.Controllers;
 
+[Authorize(Policy = Yetkiler.TeslimNotlandir)]
 public class TeslimController : AdminBaseController
 {
     private readonly IUnitOfWork _uow;
@@ -21,10 +24,10 @@ public class TeslimController : AdminBaseController
     /// <summary>Ödev bazında teslim özetleri.</summary>
     public async Task<IActionResult> Index(int sayfa = 1)
     {
-        var adminMi = AdminMi;
+        var tumDersler = TumDerslereErisim;
         var benimId = AktifKullaniciId;
         var odevler = await _uow.Assignments.GetPagedAsync(sayfa, 10, q => q
-            .Where(o => adminMi || o.Course.TeacherId == benimId)
+            .Where(o => tumDersler || o.Course.TeacherId == benimId)
             .Include(o => o.Course).ThenInclude(d => d.Enrollments)
             .Include(o => o.Submissions)
             .OrderByDescending(o => o.DueDate).ThenBy(o => o.Id));
@@ -40,7 +43,7 @@ public class TeslimController : AdminBaseController
             .Include(o => o.Submissions)
             .FirstOrDefaultAsync(o => o.Id == id);
         if (odev is null) return NotFound();
-        if (!AdminMi && odev.Course.TeacherId != AktifKullaniciId) return Forbid();
+        if (!TumDerslereErisim && odev.Course.TeacherId != AktifKullaniciId) return Forbid();
 
         var model = new OdevTeslimleriViewModel
         {
@@ -69,7 +72,7 @@ public class TeslimController : AdminBaseController
             .FirstOrDefaultAsync(t => t.Id == model.TeslimId);
         if (teslim is null)
             return NotFound(new { basarili = false, mesaj = "Teslim bulunamadı." });
-        if (!AdminMi && teslim.Assignment.Course.TeacherId != AktifKullaniciId)
+        if (!TumDerslereErisim && teslim.Assignment.Course.TeacherId != AktifKullaniciId)
             return StatusCode(403, new { basarili = false, mesaj = "Bu teslimi notlandırma yetkiniz yok." });
         var geriBildirim = string.IsNullOrWhiteSpace(model.GeriBildirim) ? null : model.GeriBildirim.Trim();
 
@@ -111,7 +114,7 @@ public class TeslimController : AdminBaseController
             .Include(t => t.Student)
             .FirstOrDefaultAsync(t => t.Id == id);
         if (teslim is null) return NotFound();
-        if (!AdminMi && teslim.Assignment.Course.TeacherId != AktifKullaniciId) return Forbid();
+        if (!TumDerslereErisim && teslim.Assignment.Course.TeacherId != AktifKullaniciId) return Forbid();
 
         var yol = _dosya.TamYol(teslim.FilePath);
         if (yol is null || !System.IO.File.Exists(yol)) return NotFound();

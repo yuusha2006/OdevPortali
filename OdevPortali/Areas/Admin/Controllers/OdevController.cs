@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using OdevPortali.Models;
 using OdevPortali.Models.Entities;
 using OdevPortali.Models.ViewModels;
 using OdevPortali.Repositories.Abstract;
@@ -8,6 +10,7 @@ using OdevPortali.Services;
 
 namespace OdevPortali.Areas.Admin.Controllers;
 
+[Authorize(Policy = Yetkiler.OdevYonet)]
 public class OdevController : AdminBaseController
 {
     private const string Klasor = "odevler";
@@ -152,11 +155,11 @@ public class OdevController : AdminBaseController
 
     // ---------- Yardımcılar ----------
 
-    private bool YetkiliMi(Assignment odev) => AdminMi || odev.Course.TeacherId == AktifKullaniciId;
+    private bool YetkiliMi(Assignment odev) => TumDerslereErisim || odev.Course.TeacherId == AktifKullaniciId;
 
     private async Task Dogrula(OdevFormViewModel model)
     {
-        var dersYetkili = await _uow.Courses.AnyAsync(d => d.Id == model.DersId && (AdminMi || d.TeacherId == AktifKullaniciId));
+        var dersYetkili = await _uow.Courses.AnyAsync(d => d.Id == model.DersId && (TumDerslereErisim || d.TeacherId == AktifKullaniciId));
         if (!dersYetkili)
             ModelState.AddModelError(nameof(model.DersId), "Geçerli bir ders seçiniz.");
 
@@ -194,7 +197,7 @@ public class OdevController : AdminBaseController
 
     private async Task<List<SelectListItem>> DersSecenekleri(int? secili) =>
         await _uow.Courses.Query()
-            .Where(d => AdminMi || d.TeacherId == AktifKullaniciId)
+            .Where(d => TumDerslereErisim || d.TeacherId == AktifKullaniciId)
             .OrderBy(d => d.Code)
             .Select(d => new SelectListItem($"{d.Code} - {d.Name}", d.Id.ToString(), d.Id == secili))
             .ToListAsync();

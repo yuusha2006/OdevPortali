@@ -9,7 +9,7 @@
             <div class="mb-3">
                 <label asp-for="DersId" class="form-label"></label>
                 <select asp-for="DersId" asp-items="Model.Dersler" class="form-select">
-                    @if (User.IsInRole("Admin"))
+                    @if (User.YetkisiVar(Yetkiler.TumDersler))
                     {
                         <option value="">Genel duyuru (tüm site)</option>
                     }
