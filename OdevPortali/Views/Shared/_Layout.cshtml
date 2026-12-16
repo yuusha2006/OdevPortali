@@ -26,6 +26,14 @@
                 <a class="navbar-brand d-flex align-items-center" asp-area="" asp-controller="Home" asp-action="Index">
                     <span class="logo-isaret" aria-hidden="true"><i class="bi bi-journal-check"></i></span>Ödev Portalı
                 </a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    @* Mobilde menü kapalıyken de okunmamış bildirim sayısı görünsün diye zil menünün dışında *@
+                    <a class="nav-link d-lg-none ms-auto me-2 px-2" asp-area="" asp-controller="Bildirim" asp-action="Index" title="Bildirimlerim">
+                        <i class="bi bi-bell fs-5" aria-hidden="true"></i><span class="visually-hidden">Bildirimlerim</span>
+                        @await Component.InvokeAsync("BildirimRozeti")
+                    </a>
+                }
                 <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#anaMenu"
                         aria-controls="anaMenu" aria-expanded="false" aria-label="Menüyü aç/kapat">
                     <span class="navbar-toggler-icon"></span>
@@ -53,9 +61,9 @@
                                     </a>
                                 </li>
                             }
-                            <li class="nav-item">
+                            <li class="nav-item d-none d-lg-block">
                                 <a class="nav-link @Aktif("Bildirim", "Index")" asp-area="" asp-controller="Bildirim" asp-action="Index" title="Bildirimlerim">
-                                    <i class="bi bi-bell" aria-hidden="true"></i><span class="d-lg-none ms-1">Bildirimlerim</span><span class="visually-hidden d-none d-lg-inline">Bildirimlerim</span>
+                                    <i class="bi bi-bell" aria-hidden="true"></i><span class="visually-hidden">Bildirimlerim</span>
                                     @await Component.InvokeAsync("BildirimRozeti")
                                 </a>
                             </li>

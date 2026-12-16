@@ -77,7 +77,14 @@ else
             </h1>
             <p class="fs-5 mb-0">
                 <span class="ders-kodu me-2">@siradaki.Odev.Course.Code</span>
-                <partial name="_KalanSure" model="siradaki.Odev.DueDate" />
+                @if (siradaki.Odev.IsOverdue || siradaki.Durum == OgrenciOdevDurumu.IadeEdildi)
+                {
+                    <partial name="_OdevDurumRozeti" model="siradaki" />
+                }
+                else
+                {
+                    <partial name="_KalanSure" model="siradaki.Odev.DueDate" />
+                }
                 <span class="text-secondary ms-2 small">@siradaki.Odev.DueDate.ToString("dd MMMM dddd, HH:mm")</span>
             </p>
         }
@@ -90,7 +97,7 @@ else
     <div class="row g-4 mb-4">
         <div class="col-lg-7">
             <div class="d-flex justify-content-between align-items-baseline mb-2">
-                <h2 class="h5 mb-0">Yaklaşan ödevler</h2>
+                <h2 class="h5 mb-0">Bekleyen ödevler</h2>
                 <a asp-controller="Ogrenci" asp-action="Odevler" class="small">Tüm ödevler</a>
             </div>
             @if (!Model.YaklasanOdevler.Any())
@@ -102,7 +109,15 @@ else
                 <a asp-controller="Ogrenci" asp-action="Odev" asp-route-id="@x.Odev.Id" class="odev-satiri @x.DurumCss">
                     <div class="d-flex flex-wrap justify-content-between gap-2">
                         <span><span class="ders-kodu me-2">@x.Odev.Course.Code</span><span class="odev-baslik">@x.Odev.Title</span></span>
-                        <partial name="_KalanSure" model="x.Odev.DueDate" />
+                        @* Gecikmiş veya iade edilmiş ödevde kalan süre yerine durum yazılır *@
+                        @if (x.Odev.IsOverdue || x.Durum == OgrenciOdevDurumu.IadeEdildi)
+                        {
+                            <partial name="_OdevDurumRozeti" model="x" />
+                        }
+                        else
+                        {
+                            <partial name="_KalanSure" model="x.Odev.DueDate" />
+                        }
                     </div>
                 </a>
             }

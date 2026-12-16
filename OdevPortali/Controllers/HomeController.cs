@@ -35,8 +35,10 @@ public class HomeController : Controller
                 .Select(o => new OgrenciOdevItem { Odev = o, Teslim = o.Submissions.FirstOrDefault() })
                 .ToList();
 
+            // Öğrencinin hâlâ bir şey yapması gereken ödevler: teslim edilmemiş (geç teslime açık olanlar dahil)
+            // veya iade edilmiş. Ödevlerim sayfasındaki "Bekleyen" filtresiyle aynı kural.
             model.YaklasanOdevler = odevler
-                .Where(x => x.Teslim is null && !x.Odev.IsOverdue)
+                .Where(x => x.Durum is OgrenciOdevDurumu.TeslimEdilmedi or OgrenciOdevDurumu.IadeEdildi)
                 .OrderBy(x => x.Odev.DueDate)
                 .Take(5)
                 .ToList();

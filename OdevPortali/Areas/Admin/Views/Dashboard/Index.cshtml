@@ -80,7 +80,8 @@
             } else {
                 dersYazi.textContent = ders.map(d => `${d.kod}: ${d.teslim} teslim, ${d.eksik} eksik`).join(' · ');
                 dersYazi.classList.add('visually-hidden'); // ekran okuyucular için özet
-                const etiketler = ders.map(d => `${d.kod}  ${d.ad}`);
+                // Dar ekranda yalnızca ders kodu yazılır, yoksa etiket kesilir
+                const etiketler = ders.map(d => window.innerWidth < 576 ? d.kod : `${d.kod}  ${d.ad}`);
                 if (dersGrafik) {
                     dersGrafik.data.labels = etiketler;
                     dersGrafik.data.datasets[0].data = ders.map(d => d.teslim);
