@@ -5,7 +5,7 @@ using OdevPortali.Models.Entities;
 namespace OdevPortali.Repositories.Abstract;
 
 /// <summary>Tüm entity'ler için ortak (generic) CRUD işlemleri.</summary>
-public interface IRepository<T> where T : BaseEntity
+public interface IRepository<T> where T : class, IEntity
 {
     Task<T?> GetByIdAsync(int id);
     Task<List<T>> GetAllAsync(Expression<Func<T, bool>>? filter = null);

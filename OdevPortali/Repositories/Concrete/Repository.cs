@@ -7,7 +7,7 @@ using OdevPortali.Repositories.Abstract;
 
 namespace OdevPortali.Repositories.Concrete;
 
-public class Repository<T> : IRepository<T> where T : BaseEntity
+public class Repository<T> : IRepository<T> where T : class, IEntity
 {
     protected readonly AppDbContext _context;
     protected readonly DbSet<T> _dbSet;

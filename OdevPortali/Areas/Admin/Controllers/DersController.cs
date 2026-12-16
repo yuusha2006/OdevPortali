@@ -132,8 +132,8 @@ public class DersController : AdminBaseController
         if (!YetkiliMi(ders)) return Forbid();
 
         var kayitliIdler = ders.Enrollments.Select(k => k.StudentId).ToList();
-        var eklenebilir = await _uow.Users.Query()
-            .Where(k => k.Role == Role.Student && k.IsActive && !kayitliIdler.Contains(k.Id))
+        var eklenebilir = await _uow.Users.QueryInRole(Role.Student)
+            .Where(k => k.IsActive && !kayitliIdler.Contains(k.Id))
             .OrderBy(k => k.FullName)
             .Select(k => new SelectListItem($"{k.FullName} ({k.StudentNumber})", k.Id.ToString()))
             .ToListAsync();
@@ -145,7 +145,7 @@ public class DersController : AdminBaseController
             DersKodu = ders.Code,
             Kayitlilar = ders.Enrollments
                 .OrderBy(k => k.Student.FullName)
-                .Select(k => (k.Id, k.StudentId, k.Student.FullName, k.Student.StudentNumber, k.Student.Email, k.CreatedAt))
+                .Select(k => (k.Id, k.StudentId, k.Student.FullName, k.Student.StudentNumber, k.Student.Email ?? "", k.CreatedAt))
                 .ToList(),
             EklenebilirOgrenciler = eklenebilir
         };
@@ -160,7 +160,7 @@ public class DersController : AdminBaseController
         if (ders is null) return NotFound();
         if (!YetkiliMi(ders)) return Forbid();
 
-        var ogrenciVar = await _uow.Users.AnyAsync(k => k.Id == ogrenciId && k.Role == Role.Student);
+        var ogrenciVar = await _uow.Users.IsInRoleAsync(ogrenciId, Role.Student);
         var zatenKayitli = await _uow.Enrollments.AnyAsync(k => k.CourseId == dersId && k.StudentId == ogrenciId);
         if (ogrenciVar && !zatenKayitli)
         {
@@ -195,14 +195,14 @@ public class DersController : AdminBaseController
         if (kod is not null && await _uow.Courses.AnyAsync(d => d.Code == kod && d.Id != model.Id))
             ModelState.AddModelError(nameof(model.Kod), "Bu ders kodu zaten kullanılıyor.");
 
-        if (!await _uow.Users.AnyAsync(k => k.Id == model.OgretmenId && k.Role == Role.Teacher))
+        if (!await _uow.Users.IsInRoleAsync(model.OgretmenId, Role.Teacher))
             ModelState.AddModelError(nameof(model.OgretmenId), "Geçerli bir öğretmen seçiniz.");
     }
 
     private async Task OgretmenListesiDoldur(DersFormViewModel model)
     {
-        model.Ogretmenler = await _uow.Users.Query()
-            .Where(k => k.Role == Role.Teacher && k.IsActive)
+        model.Ogretmenler = await _uow.Users.QueryInRole(Role.Teacher)
+            .Where(k => k.IsActive)
             .OrderBy(k => k.FullName)
             .Select(k => new SelectListItem(k.FullName, k.Id.ToString()))
             .ToListAsync();

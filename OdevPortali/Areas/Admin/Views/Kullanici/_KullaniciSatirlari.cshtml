@@ -1,8 +1,9 @@
 @model List<AppUser>
 @{
     var benimId = User.GetUserId();
-    string RolAdi(Role r) => r switch { Role.Admin => "Admin", Role.Teacher => "Öğretmen", _ => "Öğrenci" };
-    string RolRenk(Role r) => r switch { Role.Admin => "dark", Role.Teacher => "primary", _ => "light border" };
+    // Rol adı AspNetRoles tablosundan gelir (k.RoleName); ekranda Türkçe karşılığı gösterilir
+    string RolAdi(string? r) => r switch { "Admin" => "Admin", "Teacher" => "Öğretmen", "Student" => "Öğrenci", null => "Rolsüz", _ => r };
+    string RolRenk(string? r) => r switch { "Admin" => "dark", "Teacher" => "primary", "Student" => "light border", _ => "warning" };
 }
 @if (!Model.Any())
 {
@@ -13,7 +14,7 @@
     <tr>
         <td>@k.FullName</td>
         <td class="small">@k.Email</td>
-        <td><span class="badge text-bg-@RolRenk(k.Role)">@RolAdi(k.Role)</span></td>
+        <td><span class="badge text-bg-@RolRenk(k.RoleName)">@RolAdi(k.RoleName)</span></td>
         <td class="small">@k.StudentNumber</td>
         <td>
             <div class="form-check form-switch mb-0">

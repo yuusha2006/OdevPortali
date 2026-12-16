@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using OdevPortali.Models.Entities;
 
@@ -7,12 +9,15 @@ namespace OdevPortali.Data;
 /// Sınıf ve özellik adları İngilizcedir; veritabanındaki tablo ve sütunlar ise Türkçe adlarıyla kalır.
 /// Eşleme aşağıda Fluent API ile yapılır (ToTable / HasColumnName). Böylece ad değişikliği için
 /// migration gerekmez ve mevcut veri korunur.
+/// Kullanıcı ve rol tabloları ASP.NET Core Identity'den gelir (AspNetUsers, AspNetRoles, AspNetUserRoles ...);
+/// bu yüzden bağlam IdentityDbContext'ten türer.
 /// </summary>
-public class AppDbContext : DbContext
+public class AppDbContext : IdentityDbContext<AppUser, AppRole, int,
+    IdentityUserClaim<int>, AppUserRole, IdentityUserLogin<int>, IdentityRoleClaim<int>, IdentityUserToken<int>>
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
-    public DbSet<AppUser> Users => Set<AppUser>();
+    // Users ve Roles DbSet'leri IdentityDbContext'ten gelir
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
@@ -23,17 +28,33 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // ---------- AppUser (Kullanicilar) ----------
+        // ---------- AppUser (AspNetUsers) ----------
+        // Identity'nin kendi sütunları (Email, PasswordHash ...) İngilizce kalır; projeye özel sütunlar Türkçe.
         modelBuilder.Entity<AppUser>(e =>
         {
-            e.ToTable("Kullanicilar");
             e.Property(x => x.FullName).HasColumnName("AdSoyad");
-            e.Property(x => x.PasswordHash).HasColumnName("SifreHash");
-            e.Property(x => x.Role).HasColumnName("Rol").HasConversion<int>();
             e.Property(x => x.StudentNumber).HasColumnName("OgrenciNo");
             e.Property(x => x.IsActive).HasColumnName("AktifMi");
-            e.HasIndex(x => x.Email).IsUnique();
+            e.Property(x => x.CreatedAt).HasColumnName("OlusturmaTarihi");
             e.HasIndex(x => x.StudentNumber).IsUnique().HasFilter("[OgrenciNo] IS NOT NULL");
+        });
+
+        // ---------- AppRole (AspNetRoles) ----------
+        modelBuilder.Entity<AppRole>(e =>
+        {
+            e.Property(x => x.Description).HasColumnName("Aciklama");
+            // Sistem rolleri migration ile eklenir; Id'ler eski "Rol" sütunundaki sayılarla aynıdır
+            e.HasData(
+                new AppRole { Id = (int)Role.Admin, Name = nameof(Role.Admin), NormalizedName = "ADMIN", ConcurrencyStamp = "rol-admin", Description = "Yönetici: tüm dersler, kullanıcılar ve roller" },
+                new AppRole { Id = (int)Role.Teacher, Name = nameof(Role.Teacher), NormalizedName = "TEACHER", ConcurrencyStamp = "rol-teacher", Description = "Öğretmen: kendi dersleri, ödevleri ve teslimleri" },
+                new AppRole { Id = (int)Role.Student, Name = nameof(Role.Student), NormalizedName = "STUDENT", ConcurrencyStamp = "rol-student", Description = "Öğrenci: kayıtlı olduğu derslerin ödevleri" });
+        });
+
+        // ---------- AppUserRole (AspNetUserRoles) ----------
+        modelBuilder.Entity<AppUserRole>(e =>
+        {
+            e.HasOne(x => x.User).WithMany(u => u.UserRoles).HasForeignKey(x => x.UserId).IsRequired();
+            e.HasOne(x => x.Role).WithMany(r => r.UserRoles).HasForeignKey(x => x.RoleId).IsRequired();
         });
 
         // ---------- Course (Dersler) ----------

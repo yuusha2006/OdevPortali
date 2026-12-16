@@ -17,35 +17,53 @@ public static class DbSeeder
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
 
         await db.Database.MigrateAsync();
 
         if (!await db.Users.AnyAsync())
-            await TemelVeriAsync(db, config, hasher);
+            await TemelVeriAsync(db, config, userManager);
 
         // Tanıtım için zengin örnek veri (yalnızca bir kez eklenir)
         var dosya = scope.ServiceProvider.GetRequiredService<IDosyaService>();
-        await DemoVeriSeeder.SeedAsync(db, config, hasher, dosya);
+        await DemoVeriSeeder.SeedAsync(db, config, userManager, dosya);
     }
 
-    private static async Task TemelVeriAsync(AppDbContext db, IConfiguration config, IPasswordHasher<AppUser> hasher)
+    /// <summary>
+    /// Kullanıcıyı Identity ile oluşturur (şifre hash'lenir, e-posta normalize edilir) ve rolüne ekler.
+    /// Roller (Admin, Teacher, Student) migration'da HasData ile eklenmiştir.
+    /// </summary>
+    public static async Task<AppUser> KullaniciOlusturAsync(UserManager<AppUser> userManager,
+        string ad, string email, Role rol, string sifre, string? ogrenciNo = null)
+    {
+        var k = new AppUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            FullName = ad,
+            StudentNumber = ogrenciNo
+        };
+        var sonuc = await userManager.CreateAsync(k, sifre);
+        if (sonuc.Succeeded)
+            sonuc = await userManager.AddToRoleAsync(k, rol.ToString());
+        if (!sonuc.Succeeded)
+            throw new InvalidOperationException(
+                $"Başlangıç kullanıcısı oluşturulamadı ({email}): " + string.Join(" ", sonuc.Errors.Select(e => e.Description)));
+        return k;
+    }
+
+    private static async Task TemelVeriAsync(AppDbContext db, IConfiguration config, UserManager<AppUser> userManager)
     {
         var seed = config.GetSection("Seed");
         var sifre = seed["DemoSifre"] ?? "Demo123!";
 
-        AppUser Olustur(string ad, string email, Role rol, string? no = null)
-        {
-            var k = new AppUser { FullName = ad, Email = email, Role = rol, StudentNumber = no };
-            k.PasswordHash = hasher.HashPassword(k, sifre);
-            return k;
-        }
-
-        var admin = Olustur("Sistem Yöneticisi", seed["AdminEmail"] ?? "admin@odevportali.test", Role.Admin);
-        var ogretmen = Olustur("Demo Öğretmen", seed["OgretmenEmail"] ?? "ogretmen@odevportali.test", Role.Teacher);
-        var ogrenci = Olustur("Demo Öğrenci", seed["OgrenciEmail"] ?? "ogrenci@odevportali.test", Role.Student, "B000000000");
-        db.Users.AddRange(admin, ogretmen, ogrenci);
-        await db.SaveChangesAsync();
+        var admin = await KullaniciOlusturAsync(userManager, "Sistem Yöneticisi",
+            seed["AdminEmail"] ?? "admin@odevportali.test", Role.Admin, sifre);
+        var ogretmen = await KullaniciOlusturAsync(userManager, "Demo Öğretmen",
+            seed["OgretmenEmail"] ?? "ogretmen@odevportali.test", Role.Teacher, sifre);
+        var ogrenci = await KullaniciOlusturAsync(userManager, "Demo Öğrenci",
+            seed["OgrenciEmail"] ?? "ogrenci@odevportali.test", Role.Student, sifre, "B000000000");
 
         var ders = new Course
         {

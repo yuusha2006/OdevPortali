@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using OdevPortali.Data;
@@ -30,13 +29,32 @@ builder.Services.AddSingleton<IDosyaService, DosyaService>();
 // AJAX isteklerinde anti-forgery token header ile gönderilir
 builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 
-// Şifre hash'leme (Identity'nin PBKDF2 hasher'ı, Identity altyapısı olmadan)
-builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
-
-// ---------- Cookie tabanlı kimlik doğrulama ----------
+// ---------- ASP.NET Core Identity ----------
+// UserManager (kullanıcı/şifre), RoleManager (roller) ve SignInManager (giriş/çıkış) servislerini ekler.
+// Kullanıcılar AspNetUsers, roller AspNetRoles tablosunda; şifreler PBKDF2 + tuz ile hash'lenir.
 builder.Services
-    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
+    .AddIdentity<AppUser, AppRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 6;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        // 5 hatalı denemede hesap 5 dakika kilitlenir (kaba kuvvet saldırısına karşı)
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders()
+    .AddErrorDescriber<TurkceIdentityHatalari>()
+    .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>();
+
+// Rol değişikliği veya pasifleştirme açık oturumlara en geç 1 dakikada yansısın (SecurityStamp kontrolü)
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+
+// ---------- Oturum cookie'si (Identity'nin cookie'si, ayarları bizde) ----------
+builder.Services.ConfigureApplicationCookie(options =>
     {
         options.LoginPath = "/Account/Login";
         options.LogoutPath = "/Account/Logout";

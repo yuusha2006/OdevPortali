@@ -18,8 +18,8 @@ public class DashboardController : AdminBaseController
 
         var model = new DashboardViewModel
         {
-            ToplamOgrenci = await _uow.Users.CountAsync(k => k.Role == Role.Student),
-            ToplamOgretmen = await _uow.Users.CountAsync(k => k.Role == Role.Teacher),
+            ToplamOgrenci = await _uow.Users.QueryInRole(Role.Student).CountAsync(),
+            ToplamOgretmen = await _uow.Users.QueryInRole(Role.Teacher).CountAsync(),
             ToplamDers = ogrId is null
                 ? await _uow.Courses.CountAsync()
                 : await _uow.Courses.CountAsync(d => d.TeacherId == ogrId),

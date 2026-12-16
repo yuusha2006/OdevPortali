@@ -16,7 +16,7 @@ public static class DemoVeriSeeder
     private const string IsaretDersKodu = "BSM302";
 
     public static async Task SeedAsync(AppDbContext db, IConfiguration config,
-        IPasswordHasher<AppUser> hasher, IDosyaService dosya)
+        UserManager<AppUser> userManager, IDosyaService dosya)
     {
         if (await db.Courses.AnyAsync(d => d.Code == IsaretDersKodu)) return;
 
@@ -25,37 +25,30 @@ public static class DemoVeriSeeder
         var rnd = new Random(2026); // her kurulumda aynı veriler oluşsun
         var simdi = DateTime.Now;
 
-        AppUser Olustur(string ad, string email, Role rol, string? no = null)
-        {
-            var k = new AppUser { FullName = ad, Email = email, Role = rol, StudentNumber = no };
-            k.PasswordHash = hasher.HashPassword(k, sifre);
-            return k;
-        }
+        Task<AppUser> Olustur(string ad, string email, Role rol, string? no = null) =>
+            DbSeeder.KullaniciOlusturAsync(userManager, ad, email, rol, sifre, no);
 
         // ---------- Kullanıcılar ----------
-        var demoOgretmen = await db.Users.FirstOrDefaultAsync(k => k.Role == Role.Teacher)
-                           ?? Olustur("Demo Öğretmen", "ogretmen@odevportali.test", Role.Teacher);
-        var ikinciOgretmen = Olustur("Ayşe Kaya", "ayse.kaya@odevportali.test", Role.Teacher);
-        if (demoOgretmen.Id == 0) db.Users.Add(demoOgretmen);
-        db.Users.Add(ikinciOgretmen);
+        var demoOgretmen = (await userManager.GetUsersInRoleAsync(nameof(Role.Teacher))).OrderBy(k => k.Id).FirstOrDefault()
+                           ?? await Olustur("Demo Öğretmen", "ogretmen@odevportali.test", Role.Teacher);
+        var ikinciOgretmen = await userManager.FindByEmailAsync("ayse.kaya@odevportali.test")
+                             ?? await Olustur("Ayşe Kaya", "ayse.kaya@odevportali.test", Role.Teacher);
 
         string[] adlar =
         {
             "Elif Yılmaz", "Mert Demir", "Zeynep Şahin", "Emre Çelik", "Selin Aydın",
             "Burak Öztürk", "İrem Arslan", "Can Doğan", "Ece Kılıç", "Kaan Aslan"
         };
-        var ogrenciler = adlar.Select((ad, i) =>
+        var ogrenciler = new List<AppUser>();
+        for (var i = 0; i < adlar.Length; i++)
         {
-            var eposta = EpostaYap(ad);
-            return Olustur(ad, eposta, Role.Student, $"B2412{(i + 1):D5}");
-        }).ToList();
-        // Daha önce aynı e-postayla eklenmiş kullanıcı varsa atla
-        var mevcutEpostalar = await db.Users.Select(k => k.Email).ToListAsync();
-        ogrenciler = ogrenciler.Where(o => !mevcutEpostalar.Contains(o.Email)).ToList();
-        db.Users.AddRange(ogrenciler);
-        await db.SaveChangesAsync();
+            // Daha önce aynı e-postayla eklenmiş kullanıcı varsa atla
+            var eposta = EpostaYap(adlar[i]);
+            if (await userManager.FindByEmailAsync(eposta) is not null) continue;
+            ogrenciler.Add(await Olustur(adlar[i], eposta, Role.Student, $"B2412{(i + 1):D5}"));
+        }
 
-        var demoOgrenci = await db.Users.FirstOrDefaultAsync(k => k.Role == Role.Student && k.StudentNumber == "B000000000");
+        var demoOgrenci = await db.Users.FirstOrDefaultAsync(k => k.StudentNumber == "B000000000");
         var tumOgrenciler = demoOgrenci is null ? ogrenciler : ogrenciler.Prepend(demoOgrenci).ToList();
 
         // ---------- Dersler ----------
