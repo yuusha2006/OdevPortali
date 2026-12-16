@@ -23,10 +23,17 @@
                     <select asp-for="Rol" asp-items="Model.Roller" class="form-select" id="rolSecim"></select>
                     <span asp-validation-for="Rol" class="text-danger small"></span>
                 </div>
-                <div class="col-md-4" id="ogrenciNoAlani">
+                <div class="col-md-4 ogrenci-alani">
                     <label asp-for="OgrenciNo" class="form-label"></label>
                     <input asp-for="OgrenciNo" class="form-control" />
                     <span asp-validation-for="OgrenciNo" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4 ogrenci-alani">
+                    <label asp-for="SinifId" class="form-label"></label>
+                    <select asp-for="SinifId" asp-items="Model.Siniflar" class="form-select">
+                        <option value="">-- Sınıf seçin --</option>
+                    </select>
+                    <span asp-validation-for="SinifId" class="text-danger small"></span>
                 </div>
                 <div class="col-md-4">
                     <label asp-for="Sifre" class="form-label"></label>
@@ -53,8 +60,9 @@
     <partial name="_ValidationScriptsPartial" />
     <script>
         const rolSecim = document.getElementById('rolSecim');
-        const noAlani = document.getElementById('ogrenciNoAlani');
-        const guncelle = () => noAlani.classList.toggle('d-none', rolSecim.value !== 'Student');
+        const ogrenciAlanlari = document.querySelectorAll('.ogrenci-alani');
+        // Öğrenci numarası ve sınıf yalnızca öğrenci rolünde gösterilir
+        const guncelle = () => ogrenciAlanlari.forEach(a => a.classList.toggle('d-none', rolSecim.value !== 'Student'));
         rolSecim.addEventListener('change', guncelle);
         guncelle();
     </script>

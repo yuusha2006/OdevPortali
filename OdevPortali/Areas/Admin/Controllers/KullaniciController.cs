@@ -67,6 +67,7 @@ public class KullaniciController : AdminBaseController
         ViewData["Title"] = "Yeni Kullanıcı";
         var model = new KullaniciFormViewModel();
         model.Roller = await RolListesiAsync(model.Rol);
+        model.Siniflar = await SinifListesiAsync();
         return View("Form", model);
     }
 
@@ -100,7 +101,7 @@ public class KullaniciController : AdminBaseController
         var model = new KullaniciFormViewModel
         {
             Id = k.Id, AdSoyad = k.FullName, Email = k.Email ?? "", Rol = await AnaRolAsync(k),
-            OgrenciNo = k.StudentNumber, AktifMi = k.IsActive
+            OgrenciNo = k.StudentNumber, AktifMi = k.IsActive, SinifId = k.ClassroomId
         };
         return await FormaDon(model, "Kullanıcıyı Düzenle");
     }
@@ -162,6 +163,7 @@ public class KullaniciController : AdminBaseController
             // Rol Id'leri: 1 Admin, 2 Teacher, 3 Student, sonrakiler özel roller; önce yöneticiler listelenir
             return sorgu
                 .Include(k => k.UserRoles).ThenInclude(ur => ur.Role)
+                .Include(k => k.Classroom)
                 .OrderBy(k => k.UserRoles.Min(ur => (int?)ur.RoleId) ?? int.MaxValue)
                 .ThenBy(k => k.FullName).ThenBy(k => k.Id);
         });
@@ -172,6 +174,11 @@ public class KullaniciController : AdminBaseController
         (await _roleManager.Roles.OrderBy(r => r.Id).ToListAsync())
             .Select(r => new SelectListItem(RolGorunenAd(r), r.Name, r.Name == secili))
             .ToList();
+
+    private async Task<List<SelectListItem>> SinifListesiAsync() =>
+        await _uow.Classrooms.Query().OrderBy(s => s.Name)
+            .Select(s => new SelectListItem(s.Name, s.Id.ToString()))
+            .ToListAsync();
 
     public static string RolGorunenAd(AppRole r) => r.Name switch
     {
@@ -185,6 +192,7 @@ public class KullaniciController : AdminBaseController
     {
         ViewData["Title"] = baslik;
         model.Roller = await RolListesiAsync(model.Rol);
+        model.Siniflar = await SinifListesiAsync();
         return View("Form", model);
     }
 
@@ -220,6 +228,9 @@ public class KullaniciController : AdminBaseController
                 ModelState.AddModelError(nameof(model.OgrenciNo), "Öğrenci için öğrenci numarası zorunludur.");
             else if (await _uow.Users.AnyAsync(k => k.StudentNumber == model.OgrenciNo.Trim() && k.Id != model.Id))
                 ModelState.AddModelError(nameof(model.OgrenciNo), "Bu öğrenci numarası başka bir kullanıcıda kayıtlı.");
+
+            if (model.SinifId is null || !await _uow.Classrooms.AnyAsync(s => s.Id == model.SinifId))
+                ModelState.AddModelError(nameof(model.SinifId), "Öğrencinin sınıfını seçiniz.");
         }
     }
 
@@ -229,6 +240,7 @@ public class KullaniciController : AdminBaseController
         k.Email = m.Email.Trim().ToLowerInvariant();
         k.UserName = k.Email; // kullanıcı adı = e-posta (UserManager normalize alanları kendisi doldurur)
         k.StudentNumber = m.Rol == nameof(Role.Student) ? m.OgrenciNo?.Trim() : null;
+        k.ClassroomId = m.Rol == nameof(Role.Student) ? m.SinifId : null; // yalnızca öğrencinin sınıfı olur
         k.IsActive = m.AktifMi;
     }
 }

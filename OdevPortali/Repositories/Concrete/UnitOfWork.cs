@@ -12,7 +12,7 @@ public class UnitOfWork : IUnitOfWork
     private ICourseRepository? _courses;
     private IAssignmentRepository? _assignments;
     private ISubmissionRepository? _submissions;
-    private IRepository<Enrollment>? _enrollments;
+    private IRepository<Classroom>? _classrooms;
     private IRepository<Announcement>? _announcements;
     private IRepository<Notification>? _notifications;
 
@@ -22,7 +22,7 @@ public class UnitOfWork : IUnitOfWork
     public ICourseRepository Courses => _courses ??= new CourseRepository(_context);
     public IAssignmentRepository Assignments => _assignments ??= new AssignmentRepository(_context);
     public ISubmissionRepository Submissions => _submissions ??= new SubmissionRepository(_context);
-    public IRepository<Enrollment> Enrollments => _enrollments ??= new Repository<Enrollment>(_context);
+    public IRepository<Classroom> Classrooms => _classrooms ??= new Repository<Classroom>(_context);
     public IRepository<Announcement> Announcements => _announcements ??= new Repository<Announcement>(_context);
     public IRepository<Notification> Notifications => _notifications ??= new Repository<Notification>(_context);
 

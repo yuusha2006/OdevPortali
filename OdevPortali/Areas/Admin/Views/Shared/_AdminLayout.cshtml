@@ -61,9 +61,15 @@
                 </a>
             }
 
-            @if (Yetki(Yetkiler.KullaniciYonet) || Yetki(Yetkiler.RolYonet))
+            @if (Yetki(Yetkiler.KullaniciYonet) || Yetki(Yetkiler.RolYonet) || Yetki(Yetkiler.SinifYonet))
             {
                 <div class="menu-baslik">Sistem</div>
+            }
+            @if (Yetki(Yetkiler.SinifYonet))
+            {
+                <a class="nav-link @Aktif("Sinif")" aria-current="@Sayfa("Sinif")" asp-area="Admin" asp-controller="Sinif" asp-action="Index">
+                    <i class="bi bi-diagram-3 me-2"></i>Sınıflar
+                </a>
             }
             @if (Yetki(Yetkiler.KullaniciYonet))
             {

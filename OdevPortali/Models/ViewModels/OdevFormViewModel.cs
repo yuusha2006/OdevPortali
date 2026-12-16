@@ -44,4 +44,13 @@ public class OdevFormViewModel
     public string? MevcutEkDosyaYolu { get; set; }
 
     public IEnumerable<SelectListItem> Dersler { get; set; } = Enumerable.Empty<SelectListItem>();
+
+    /// <summary>Ödevin verileceği sınıflar (seçilen dersin açık olduğu sınıflardan). Yalnızca bu sınıflar ödevi görür.</summary>
+    [Display(Name = "Hangi sınıflara")]
+    public List<int> SinifIdleri { get; set; } = new();
+
+    /// <summary>Her dersin sınıfları; form ders değişince sınıf kutucuklarını buna göre gösterir.</summary>
+    public List<DersSinifSecenegi> DersSiniflari { get; set; } = new();
 }
+
+public record DersSinifSecenegi(int DersId, int SinifId, string SinifAdi);

@@ -18,7 +18,8 @@
         gec: { renk: 'warning', link: 'Teslimleri aç' },
         not: { renk: 'success', link: 'Ödeve git' },
         iade: { renk: 'danger', link: 'Ödeve git' },
-        duyuru: { renk: 'primary', link: 'Duyurulara git' }
+        duyuru: { renk: 'primary', link: 'Duyurulara git' },
+        odev: { renk: 'primary', link: 'Ödeve git' }
     };
     const sayfaMesaji = {
         teslim: 'Bu ödeve yeni bir dosya yüklendi.',

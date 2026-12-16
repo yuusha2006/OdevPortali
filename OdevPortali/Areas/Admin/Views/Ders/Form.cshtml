@@ -35,6 +35,23 @@
                 {
                     <input type="hidden" asp-for="OgretmenId" />
                 }
+                <fieldset class="col-12">
+                    <legend class="form-label fs-6 mb-1">@Html.DisplayNameFor(m => m.SinifIdleri)</legend>
+                    <p class="small text-secondary mb-2">Seçilen sınıflardaki öğrenciler bu derse kendiliğinden kayıtlı olur.</p>
+                    @if (!Model.Siniflar.Any())
+                    {
+                        <p class="small text-warning mb-0">Henüz sınıf yok. Önce Sınıflar sayfasından sınıf oluşturun.</p>
+                    }
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var s in Model.Siniflar)
+                        {
+                            var id = "sinif-" + s.Value;
+                            <input type="checkbox" class="btn-check" name="SinifIdleri" value="@s.Value" id="@id" checked="@s.Selected" autocomplete="off" />
+                            <label class="btn btn-outline-primary btn-sm" for="@id">@s.Text</label>
+                        }
+                    </div>
+                    <span asp-validation-for="SinifIdleri" class="text-danger small"></span>
+                </fieldset>
                 <div class="col-12">
                     <div class="form-check form-switch">
                         <input asp-for="AktifMi" class="form-check-input" role="switch" />

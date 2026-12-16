@@ -15,7 +15,10 @@
         <td>@k.FullName</td>
         <td class="small">@k.Email</td>
         <td><span class="badge text-bg-@RolRenk(k.RoleName)">@RolAdi(k.RoleName)</span></td>
-        <td class="small">@k.StudentNumber</td>
+        <td class="small">
+            @k.StudentNumber
+            @if (k.Classroom is not null) { <div class="text-secondary">@k.Classroom.Name</div> }
+        </td>
         <td>
             <div class="form-check form-switch mb-0">
                 <input class="form-check-input aktiflik" type="checkbox" role="switch" data-id="@k.Id"

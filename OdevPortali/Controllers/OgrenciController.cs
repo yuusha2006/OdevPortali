@@ -30,40 +30,29 @@ public class OgrenciController : Controller
 
     // ---------- Derslerim ----------
 
+    /// <summary>
+    /// Öğrencinin sınıfına açılmış dersler. Öğrenci derse ayrıca katılmaz: sınıfı hangi derslere açıksa
+    /// o derslere kendiliğinden kayıtlıdır. Ödev sayısı yalnızca öğrencinin sınıfına verilen ödevleri sayar.
+    /// </summary>
     public async Task<IActionResult> Derslerim()
     {
+        var id = OgrenciId;
+        ViewBag.SinifAdi = await _uow.Users.Query().Where(u => u.Id == id)
+            .Select(u => u.Classroom != null ? u.Classroom.Name : null).FirstOrDefaultAsync();
+
         var dersler = await _uow.Courses.Query()
-            .Where(d => d.Enrollments.Any(k => k.StudentId == OgrenciId))
+            .Where(d => d.Classrooms.Any(cc => cc.Classroom.Students.Any(s => s.Id == id)))
             .Include(d => d.Teacher)
             .OrderBy(d => d.Code)
             .Select(d => new OgrenciDersItem
             {
                 Ders = d,
-                OdevSayisi = d.Assignments.Count(o => o.PublishedAt <= DateTime.Now),
-                TeslimSayisi = d.Assignments.SelectMany(o => o.Submissions).Count(t => t.StudentId == OgrenciId)
+                OdevSayisi = d.Assignments.Count(o => o.PublishedAt <= DateTime.Now
+                                                      && o.Classrooms.Any(ac => ac.Classroom.Students.Any(s => s.Id == id))),
+                TeslimSayisi = d.Assignments.SelectMany(o => o.Submissions).Count(t => t.StudentId == id)
             })
             .ToListAsync();
         return View(dersler);
-    }
-
-    /// <summary>Öğretmenin paylaştığı ders koduyla derse katılma (Google Classroom'daki sınıf kodu gibi).</summary>
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> DerseKatil(string kod)
-    {
-        kod = (kod ?? "").Trim().ToUpperInvariant();
-        var ders = await _uow.Courses.FirstOrDefaultAsync(d => d.Code == kod);
-
-        if (ders is null || !ders.IsActive)
-            TempData["Hata"] = "Bu koda sahip aktif bir ders bulunamadı.";
-        else if (await _uow.Enrollments.AnyAsync(k => k.CourseId == ders.Id && k.StudentId == OgrenciId))
-            TempData["Hata"] = "Bu derse zaten kayıtlısınız.";
-        else
-        {
-            await _uow.Enrollments.AddAsync(new Enrollment { CourseId = ders.Id, StudentId = OgrenciId });
-            await _uow.SaveAsync();
-            TempData["Basari"] = $"{ders.Code} - {ders.Name} dersine katıldınız.";
-        }
-        return RedirectToAction(nameof(Derslerim));
     }
 
     // ---------- Ödevlerim ----------
@@ -199,7 +188,7 @@ public class OgrenciController : Controller
 
     // ---------- Yardımcılar ----------
 
-    /// <summary>Öğrencinin kayıtlı olduğu derse ait, yayınlanmış ödevi ve öğrencinin teslimini getirir.</summary>
+    /// <summary>Öğrencinin sınıfına verilmiş, yayınlanmış ödevi ve öğrencinin teslimini getirir.</summary>
     private async Task<OgrenciOdevItem?> OdevGetir(int odevId)
     {
         var odev = await _uow.Assignments.Query()
@@ -207,7 +196,8 @@ public class OgrenciController : Controller
             .Include(o => o.Submissions.Where(t => t.StudentId == OgrenciId))
             .FirstOrDefaultAsync(o => o.Id == odevId
                                       && o.PublishedAt <= DateTime.Now
-                                      && o.Course.Enrollments.Any(k => k.StudentId == OgrenciId));
+                                      // ödev öğrencinin sınıfına verilmiş olmalı
+                                      && o.Classrooms.Any(ac => ac.Classroom.Students.Any(s => s.Id == OgrenciId)));
         return odev is null ? null : new OgrenciOdevItem { Odev = odev, Teslim = odev.Submissions.FirstOrDefault() };
     }
 

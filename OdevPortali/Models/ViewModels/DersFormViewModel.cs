@@ -28,13 +28,22 @@ public class DersFormViewModel
     public int OgretmenId { get; set; }
 
     public IEnumerable<SelectListItem> Ogretmenler { get; set; } = Enumerable.Empty<SelectListItem>();
+
+    /// <summary>Dersin açılacağı sınıflar. Bu sınıflardaki öğrenciler derse kendiliğinden kayıtlı olur.</summary>
+    [Display(Name = "Açık olduğu sınıflar")]
+    public List<int> SinifIdleri { get; set; } = new();
+
+    public List<SelectListItem> Siniflar { get; set; } = new();
 }
 
+/// <summary>Bir dersin öğrencileri, sınıf sınıf. Öğretmen bir sınıf seçer, yalnızca o sınıfın öğrencilerini görür.</summary>
 public class DersOgrencileriViewModel
 {
     public int DersId { get; set; }
     public string DersAdi { get; set; } = null!;
     public string DersKodu { get; set; } = null!;
-    public List<(int KayitId, int OgrenciId, string AdSoyad, string? OgrenciNo, string Email, DateTime Tarih)> Kayitlilar { get; set; } = new();
-    public IEnumerable<SelectListItem> EklenebilirOgrenciler { get; set; } = Enumerable.Empty<SelectListItem>();
+    public List<(int Id, string Ad, int OgrenciSayisi)> Siniflar { get; set; } = new();
+    public int? SeciliSinifId { get; set; }
+    public List<(string AdSoyad, string? OgrenciNo, string Email, int TeslimSayisi)> Ogrenciler { get; set; } = new();
+    public int OdevSayisi { get; set; }
 }

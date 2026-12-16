@@ -23,6 +23,9 @@ public interface IBildirimService
 
     /// <summary>Duyuru yayınlandı: ders duyurusu derse kayıtlı öğrencilere, genel duyuru bütün öğrencilere.</summary>
     Task YeniDuyuruAsync(IEnumerable<int>? ogrenciIdleri, string baslik, string? dersKodu);
+
+    /// <summary>Ödev yayınlandı: yalnızca ödevin verildiği sınıflardaki öğrencilere bildirim.</summary>
+    Task YeniOdevAsync(IEnumerable<int> ogrenciIdleri, int odevId, string odevBaslik, string dersKodu);
 }
 
 public class BildirimService : IBildirimService
@@ -71,6 +74,10 @@ public class BildirimService : IBildirimService
             var mesaj = $"Yeni duyuru{(dersKodu is null ? "" : $" ({dersKodu})")}: {baslik}";
             await GonderAsync(alicilar, "duyuru", mesaj, "/", null);
         });
+
+    public Task YeniOdevAsync(IEnumerable<int> ogrenciIdleri, int odevId, string odevBaslik, string dersKodu) =>
+        GuvenliAsync(() => GonderAsync(ogrenciIdleri.ToList(), "odev",
+            $"Yeni ödev ({dersKodu}): {odevBaslik}", $"/Ogrenci/Odev/{odevId}", null));
 
     /// <summary>Bildirimi her alıcı için tabloya kaydeder, sonra SignalR ile bu kullanıcılara gönderir.</summary>
     private async Task GonderAsync(IReadOnlyCollection<int> alicilar, string tur, string mesaj, string url, int? odevId)

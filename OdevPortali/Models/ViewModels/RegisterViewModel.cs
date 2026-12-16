@@ -14,6 +14,10 @@ public class RegisterViewModel
     [Display(Name = "Öğrenci No")]
     public string OgrenciNo { get; set; } = null!;
 
+    [Required(ErrorMessage = "Sınıfını seç.")]
+    [Display(Name = "Sınıf")]
+    public int? SinifId { get; set; }
+
     [Required(ErrorMessage = "E-posta zorunludur.")]
     [EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz.")]
     [Display(Name = "E-posta")]

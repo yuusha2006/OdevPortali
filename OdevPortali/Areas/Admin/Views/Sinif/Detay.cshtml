@@ -1,0 +1,63 @@
+@model SinifDetayViewModel
+
+<a asp-action="Index" class="btn btn-link px-0 mb-2"><i class="bi bi-arrow-left"></i> Sınıflara dön</a>
+@if (!string.IsNullOrEmpty(Model.Aciklama))
+{
+    <p class="text-secondary">@Model.Aciklama</p>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header fw-semibold py-3">Öğrenciler (@Model.Ogrenciler.Count)</div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr><th>Öğrenci No</th><th>Ad Soyad</th><th>E-posta</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Ogrenciler.Any())
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-4">Bu sınıfta öğrenci yok. Kullanıcılar sayfasından öğrencilere bu sınıfı seçin.</td></tr>
+                        }
+                        @foreach (var o in Model.Ogrenciler)
+                        {
+                            <tr>
+                                <td>@o.OgrenciNo</td>
+                                <td>
+                                    @o.AdSoyad
+                                    @if (!o.Aktif) { <span class="badge text-bg-secondary ms-1">Pasif</span> }
+                                </td>
+                                <td class="small">@o.Email</td>
+                                <td class="text-end">
+                                    @if (User.YetkisiVar(Yetkiler.KullaniciYonet))
+                                    {
+                                        <a asp-controller="Kullanici" asp-action="Edit" asp-route-id="@o.Id" class="btn btn-sm btn-outline-secondary" title="Sınıfını değiştir"><i class="bi bi-pencil"></i></a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header fw-semibold py-3">Bu sınıfa açık dersler</div>
+            <ul class="list-group list-group-flush">
+                @if (!Model.Dersler.Any())
+                {
+                    <li class="list-group-item small text-secondary">Bu sınıfa henüz ders açılmadı. Ders formunda bu sınıfı seçin.</li>
+                }
+                @foreach (var d in Model.Dersler)
+                {
+                    <li class="list-group-item">
+                        <span class="ders-kodu me-1">@d.Kod</span> @d.Ad
+                        <div class="small text-secondary">@d.Ogretmen</div>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>

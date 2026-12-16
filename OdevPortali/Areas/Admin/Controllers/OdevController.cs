@@ -19,11 +19,13 @@ public class OdevController : AdminBaseController
 
     private readonly IUnitOfWork _uow;
     private readonly IDosyaService _dosya;
+    private readonly IBildirimService _bildirim;
 
-    public OdevController(IUnitOfWork uow, IDosyaService dosya)
+    public OdevController(IUnitOfWork uow, IDosyaService dosya, IBildirimService bildirim)
     {
         _uow = uow;
         _dosya = dosya;
+        _bildirim = bildirim;
     }
 
     public async Task<IActionResult> Index(int? dersId, int sayfa = 1)
@@ -32,6 +34,7 @@ public class OdevController : AdminBaseController
         var odevler = await _uow.Assignments.GetPagedAsync(sayfa, 10, q => q
             .Where(o => (ogretmenId == null || o.Course.TeacherId == ogretmenId) && (dersId == null || o.CourseId == dersId))
             .Include(o => o.Course).Include(o => o.Submissions)
+            .Include(o => o.Classrooms).ThenInclude(ac => ac.Classroom)
             .OrderByDescending(o => o.DueDate).ThenBy(o => o.Id));
 
         ViewBag.Dersler = await DersSecenekleri(dersId);
@@ -42,7 +45,10 @@ public class OdevController : AdminBaseController
 
     public async Task<IActionResult> Create(int? dersId)
     {
-        var model = new OdevFormViewModel { DersId = dersId ?? 0, Dersler = await DersSecenekleri(dersId) };
+        var model = new OdevFormViewModel { DersId = dersId ?? 0 };
+        await FormuHazirla(model);
+        // Yeni ödevde varsayılan: dersin bütün sınıfları seçili
+        model.SinifIdleri = model.DersSiniflari.Where(s => s.DersId == model.DersId).Select(s => s.SinifId).ToList();
         ViewData["Title"] = "Yeni Ödev";
         return View("Form", model);
     }
@@ -54,18 +60,29 @@ public class OdevController : AdminBaseController
         await Dogrula(model);
         if (!ModelState.IsValid)
         {
-            model.Dersler = await DersSecenekleri(model.DersId);
+            await FormuHazirla(model);
             ViewData["Title"] = "Yeni Ödev";
             return View("Form", model);
         }
 
         var odev = new Assignment();
         FormuEntityeAktar(model, odev);
+        // Ödevin verildiği sınıflar OdevSiniflari tablosuna yazılır
+        foreach (var sinifId in model.SinifIdleri.Distinct())
+            odev.Classrooms.Add(new AssignmentClassroom { ClassroomId = sinifId });
         if (model.EkDosya is not null)
             odev.AttachmentPath = await _dosya.KaydetAsync(model.EkDosya, Klasor);
 
         await _uow.Assignments.AddAsync(odev);
         await _uow.SaveAsync();
+
+        // SignalR: ödevin verildiği sınıflardaki öğrencilere "yeni ödev" bildirimi
+        var ogrenciler = await _uow.Users.Query()
+            .Where(u => u.IsActive && u.ClassroomId != null && model.SinifIdleri.Contains(u.ClassroomId.Value))
+            .Select(u => u.Id).ToListAsync();
+        var dersKodu = await _uow.Courses.Query().Where(d => d.Id == odev.CourseId).Select(d => d.Code).FirstAsync();
+        await _bildirim.YeniOdevAsync(ogrenciler, odev.Id, odev.Title, dersKodu);
+
         Basari("Ödev yayınlandı.");
         return RedirectToAction(nameof(Index));
     }
@@ -88,8 +105,9 @@ public class OdevController : AdminBaseController
             IzinliUzantilar = odev.AllowedExtensions,
             MaksDosyaBoyutuMB = odev.MaxFileSizeMB,
             MevcutEkDosyaYolu = odev.AttachmentPath,
-            Dersler = await DersSecenekleri(odev.CourseId)
+            SinifIdleri = odev.Classrooms.Select(ac => ac.ClassroomId).ToList()
         };
+        await FormuHazirla(model);
         ViewData["Title"] = "Ödevi Düzenle";
         return View("Form", model);
     }
@@ -107,12 +125,19 @@ public class OdevController : AdminBaseController
         if (!ModelState.IsValid)
         {
             model.MevcutEkDosyaYolu = odev.AttachmentPath;
-            model.Dersler = await DersSecenekleri(model.DersId);
+            await FormuHazirla(model);
             ViewData["Title"] = "Ödevi Düzenle";
             return View("Form", model);
         }
 
         FormuEntityeAktar(model, odev);
+
+        // Sınıf listesini formdaki seçimle eşitle (kaldırılan sınıfın öğrencileri ödevi artık görmez)
+        var secilen = model.SinifIdleri.ToHashSet();
+        foreach (var ac in odev.Classrooms.Where(ac => !secilen.Contains(ac.ClassroomId)).ToList())
+            odev.Classrooms.Remove(ac);
+        foreach (var sinifId in secilen.Where(s => odev.Classrooms.All(ac => ac.ClassroomId != s)))
+            odev.Classrooms.Add(new AssignmentClassroom { ClassroomId = sinifId });
 
         if (model.EkDosya is not null || ekDosyaSil)
         {
@@ -163,6 +188,16 @@ public class OdevController : AdminBaseController
         if (!dersYetkili)
             ModelState.AddModelError(nameof(model.DersId), "Geçerli bir ders seçiniz.");
 
+        // Ödev yalnızca dersin açık olduğu sınıflara verilebilir; en az bir sınıf seçilmeli
+        var dersinSiniflari = await _uow.Courses.Query().Where(d => d.Id == model.DersId)
+            .SelectMany(d => d.Classrooms.Select(cc => cc.ClassroomId)).ToListAsync();
+        model.SinifIdleri = model.SinifIdleri.Where(dersinSiniflari.Contains).Distinct().ToList();
+        if (dersYetkili && model.SinifIdleri.Count == 0)
+            ModelState.AddModelError(nameof(model.SinifIdleri),
+                dersinSiniflari.Count == 0
+                    ? "Bu ders henüz bir sınıfa açılmamış. Önce dersi düzenleyip sınıf seçin."
+                    : "Ödevin verileceği en az bir sınıf seçiniz.");
+
         if (model.Id == 0 && model.TeslimTarihi <= DateTime.Now)
             ModelState.AddModelError(nameof(model.TeslimTarihi), "Teslim tarihi ileri bir tarih olmalıdır.");
 
@@ -193,6 +228,19 @@ public class OdevController : AdminBaseController
         o.AllowLateSubmission = m.GecTeslimeIzin;
         o.AllowedExtensions = m.IzinliUzantilar;
         o.MaxFileSizeMB = m.MaksDosyaBoyutuMB;
+    }
+
+    /// <summary>Formdaki ders listesi ve her dersin sınıfları (sınıf kutucukları ders seçimine göre değişir).</summary>
+    private async Task FormuHazirla(OdevFormViewModel model)
+    {
+        model.Dersler = await DersSecenekleri(model.DersId);
+        model.DersSiniflari = (await _uow.Courses.Query()
+                .Where(d => TumDerslereErisim || d.TeacherId == AktifKullaniciId)
+                .SelectMany(d => d.Classrooms.Select(cc => new { d.Id, cc.ClassroomId, cc.Classroom.Name }))
+                .ToListAsync())
+            .OrderBy(x => x.Name)
+            .Select(x => new DersSinifSecenegi(x.Id, x.ClassroomId, x.Name))
+            .ToList();
     }
 
     private async Task<List<SelectListItem>> DersSecenekleri(int? secili) =>

@@ -25,8 +25,16 @@ public static class DemoVeriSeeder
         var rnd = new Random(2026); // her kurulumda aynı veriler oluşsun
         var simdi = DateTime.Now;
 
-        Task<AppUser> Olustur(string ad, string email, Role rol, string? no = null) =>
-            DbSeeder.KullaniciOlusturAsync(userManager, ad, email, rol, sifre, no);
+        Task<AppUser> Olustur(string ad, string email, Role rol, string? no = null, int? sinifId = null) =>
+            DbSeeder.KullaniciOlusturAsync(userManager, ad, email, rol, sifre, no, sinifId);
+
+        // ---------- Sınıflar ----------
+        // 2-A temel veride oluşturulur; 2-B burada eklenir. Öğrenciler iki sınıfa bölünür.
+        var sinifA = await db.Classrooms.FirstOrDefaultAsync(s => s.Name == DbSeeder.VarsayilanSinif)
+                     ?? db.Classrooms.Add(new Classroom { Name = DbSeeder.VarsayilanSinif, Description = "2. sınıf, A şubesi" }).Entity;
+        var sinifB = await db.Classrooms.FirstOrDefaultAsync(s => s.Name == "Bilgisayar Müh. 2-B")
+                     ?? db.Classrooms.Add(new Classroom { Name = "Bilgisayar Müh. 2-B", Description = "2. sınıf, B şubesi" }).Entity;
+        await db.SaveChangesAsync();
 
         // ---------- Kullanıcılar ----------
         var demoOgretmen = (await userManager.GetUsersInRoleAsync(nameof(Role.Teacher))).OrderBy(k => k.Id).FirstOrDefault()
@@ -45,47 +53,48 @@ public static class DemoVeriSeeder
             // Daha önce aynı e-postayla eklenmiş kullanıcı varsa atla
             var eposta = EpostaYap(adlar[i]);
             if (await userManager.FindByEmailAsync(eposta) is not null) continue;
-            ogrenciler.Add(await Olustur(adlar[i], eposta, Role.Student, $"B2412{(i + 1):D5}"));
+            // İlk 5 öğrenci 2-A'ya (demo öğrenciyle birlikte), son 5 öğrenci 2-B'ye
+            ogrenciler.Add(await Olustur(adlar[i], eposta, Role.Student, $"B2412{(i + 1):D5}", i < 5 ? sinifA.Id : sinifB.Id));
         }
 
-        var demoOgrenci = await db.Users.FirstOrDefaultAsync(k => k.StudentNumber == "B000000000");
-        var tumOgrenciler = demoOgrenci is null ? ogrenciler : ogrenciler.Prepend(demoOgrenci).ToList();
-
-        // ---------- Dersler ----------
-        var bsm301 = await db.Courses.FirstOrDefaultAsync(d => d.Code == "BSM301");
+        // ---------- Dersler ve açık oldukları sınıflar ----------
+        // BSM301 her iki sınıfa, BSM302 yalnızca 2-A'ya, BSM205 yalnızca 2-B'ye açılır
+        var bsm301 = await db.Courses.Include(d => d.Classrooms).FirstOrDefaultAsync(d => d.Code == "BSM301");
         var vt = new Course { Code = IsaretDersKodu, Name = "Veritabanı Yönetim Sistemleri", Description = "İlişkisel model, SQL ve normalizasyon.", TeacherId = demoOgretmen.Id };
         var ndp = new Course { Code = "BSM205", Name = "Nesneye Dayalı Programlama", Description = "C# ile sınıflar, kalıtım ve arayüzler.", TeacherId = ikinciOgretmen.Id };
+        vt.Classrooms.Add(new CourseClassroom { ClassroomId = sinifA.Id });
+        ndp.Classrooms.Add(new CourseClassroom { ClassroomId = sinifB.Id });
+        if (bsm301 is not null)
+            foreach (var s in new[] { sinifA, sinifB })
+                if (bsm301.Classrooms.All(cc => cc.ClassroomId != s.Id))
+                    bsm301.Classrooms.Add(new CourseClassroom { ClassroomId = s.Id });
         db.Courses.AddRange(vt, ndp);
         await db.SaveChangesAsync();
 
-        // ---------- Ders kayıtları ----------
-        var kayitlar = new List<(Course ders, List<AppUser> ogr)>();
-        void Kaydet(Course d, IEnumerable<AppUser> ogr)
-        {
-            var liste = ogr.ToList();
-            kayitlar.Add((d, liste));
-        }
-        if (bsm301 is not null) Kaydet(bsm301, ogrenciler);          // demo öğrenci zaten kayıtlı
-        Kaydet(vt, tumOgrenciler.Take(9));
-        Kaydet(ndp, tumOgrenciler.Skip(3));
-
-        var mevcutKayitlar = await db.Enrollments.Select(k => new { k.CourseId, k.StudentId }).ToListAsync();
-        foreach (var (ders, ogr) in kayitlar)
-            foreach (var o in ogr)
-                if (!mevcutKayitlar.Any(k => k.CourseId == ders.Id && k.StudentId == o.Id))
-                    db.Enrollments.Add(new Enrollment { CourseId = ders.Id, StudentId = o.Id, CreatedAt = simdi.AddDays(-30) });
+        // Sınıf -> öğrenciler (teslim üretirken ödevin sınıflarındaki öğrenciler kullanılır)
+        var sinifOgrencileri = await db.Users.Where(u => u.ClassroomId != null)
+            .GroupBy(u => u.ClassroomId!.Value)
+            .ToDictionaryAsync(g => g.Key, g => g.ToList());
 
         // ---------- Ödevler ----------
-        Assignment Odev(Course d, string baslik, string aciklama, int gunFarki, bool gecIzin = false) => new()
+        // Ödev verilmezse dersin bütün sınıflarına verilir; siniflar ile yalnızca bazı sınıflara verilebilir
+        Assignment Odev(Course d, string baslik, string aciklama, int gunFarki, bool gecIzin = false, params Classroom[] siniflar)
         {
-            CourseId = d.Id,
-            Title = baslik,
-            Description = aciklama,
-            PublishedAt = simdi.Date.AddDays(gunFarki - 14).AddHours(10),
-            DueDate = simdi.Date.AddDays(gunFarki).AddHours(23).AddMinutes(59),
-            AllowLateSubmission = gecIzin,
-            CreatedAt = simdi.Date.AddDays(gunFarki - 14).AddHours(10)
-        };
+            var o = new Assignment
+            {
+                CourseId = d.Id,
+                Title = baslik,
+                Description = aciklama,
+                PublishedAt = simdi.Date.AddDays(gunFarki - 14).AddHours(10),
+                DueDate = simdi.Date.AddDays(gunFarki).AddHours(23).AddMinutes(59),
+                AllowLateSubmission = gecIzin,
+                CreatedAt = simdi.Date.AddDays(gunFarki - 14).AddHours(10)
+            };
+            var hedef = siniflar.Length > 0 ? siniflar.Select(s => s.Id) : d.Classrooms.Select(cc => cc.ClassroomId);
+            foreach (var sinifId in hedef)
+                o.Classrooms.Add(new AssignmentClassroom { ClassroomId = sinifId });
+            return o;
+        }
 
         var odevler = new List<Assignment>
         {
@@ -97,7 +106,12 @@ public static class DemoVeriSeeder
             Odev(ndp, "Dosya İşlemleri", "Öğrenci kayıtlarını JSON dosyasına yazıp okuyan bir konsol uygulaması geliştiriniz.", 12)
         };
         if (bsm301 is not null)
+        {
+            // BSM301 iki sınıfa açık: bir ödev ikisine birden, bir ödev yalnızca 2-B'ye verilir
+            // (temel verideki "MVC Giriş Ödevi" yalnızca 2-A'dadır)
             odevler.Add(Odev(bsm301, "Bootstrap ile Sayfa Tasarımı", "Kişisel tanıtım sayfasını Bootstrap grid sistemiyle hazırlayınız.", -9, gecIzin: true));
+            odevler.Add(Odev(bsm301, "Responsive Menü", "Mobilde açılır, masaüstünde yatay duran bir menü hazırlayınız.", -3, false, sinifB));
+        }
         db.Assignments.AddRange(odevler);
         await db.SaveChangesAsync();
 
@@ -107,7 +121,8 @@ public static class DemoVeriSeeder
 
         foreach (var odev in odevler)
         {
-            var ogr = kayitlar.First(k => k.ders.Id == odev.CourseId).ogr;
+            // Ödevden yalnızca ödevin verildiği sınıflardaki öğrenciler sorumludur
+            var ogr = odev.Classrooms.SelectMany(ac => sinifOgrencileri.GetValueOrDefault(ac.ClassroomId) ?? new List<AppUser>()).ToList();
             var suresiDolmus = odev.DueDate < simdi;
             // Süresi dolmuş ödevlerde öğrencilerin çoğu, açık ödevlerde yaklaşık yarısı teslim etmiş olsun
             var oran = suresiDolmus ? 0.85 : 0.45;

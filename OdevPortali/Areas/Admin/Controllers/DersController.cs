@@ -9,6 +9,10 @@ using OdevPortali.Repositories.Abstract;
 
 namespace OdevPortali.Areas.Admin.Controllers;
 
+/// <summary>
+/// Ders yönetimi. Bir ders bir veya birden fazla sınıfa açılır (DersSiniflari); o sınıflardaki öğrenciler
+/// derse kendiliğinden kayıtlı sayılır. Öğrenciler sayfası sınıf sınıf gösterilir.
+/// </summary>
 [Authorize(Policy = Yetkiler.DersYonet)]
 public class DersController : AdminBaseController
 {
@@ -21,9 +25,10 @@ public class DersController : AdminBaseController
         var dersler = await _uow.Courses.Query()
             .Where(d => TumDerslereErisim || d.TeacherId == AktifKullaniciId)
             .Include(d => d.Teacher)
-            .Include(d => d.Enrollments)
+            .Include(d => d.Classrooms).ThenInclude(cc => cc.Classroom).ThenInclude(s => s.Students)
             .Include(d => d.Assignments)
             .OrderBy(d => d.Code)
+            .AsSplitQuery()
             .ToListAsync();
         ViewData["Title"] = "Dersler";
         return View(dersler);
@@ -32,7 +37,7 @@ public class DersController : AdminBaseController
     public async Task<IActionResult> Create()
     {
         var model = new DersFormViewModel { OgretmenId = AktifKullaniciId };
-        await OgretmenListesiDoldur(model);
+        await ListeleriDoldur(model);
         ViewData["Title"] = "Yeni Ders";
         return View("Form", model);
     }
@@ -44,19 +49,24 @@ public class DersController : AdminBaseController
         await Dogrula(model);
         if (!ModelState.IsValid)
         {
-            await OgretmenListesiDoldur(model);
+            await ListeleriDoldur(model);
             ViewData["Title"] = "Yeni Ders";
             return View("Form", model);
         }
 
-        await _uow.Courses.AddAsync(new Course
+        var ders = new Course
         {
             Code = model.Kod.Trim().ToUpperInvariant(),
             Name = model.Ad.Trim(),
             Description = model.Aciklama,
             IsActive = model.AktifMi,
             TeacherId = model.OgretmenId
-        });
+        };
+        // Dersin açıldığı sınıflar: DersSiniflari tablosuna satır olarak eklenir
+        foreach (var sinifId in model.SinifIdleri.Distinct())
+            ders.Classrooms.Add(new CourseClassroom { ClassroomId = sinifId });
+
+        await _uow.Courses.AddAsync(ders);
         await _uow.SaveAsync();
         Basari("Ders oluşturuldu.");
         return RedirectToAction(nameof(Index));
@@ -64,16 +74,17 @@ public class DersController : AdminBaseController
 
     public async Task<IActionResult> Edit(int id)
     {
-        var ders = await _uow.Courses.GetByIdAsync(id);
+        var ders = await _uow.Courses.Query().Include(d => d.Classrooms).FirstOrDefaultAsync(d => d.Id == id);
         if (ders is null) return NotFound();
         if (!YetkiliMi(ders)) return Forbid();
 
         var model = new DersFormViewModel
         {
             Id = ders.Id, Kod = ders.Code, Ad = ders.Name, Aciklama = ders.Description,
-            AktifMi = ders.IsActive, OgretmenId = ders.TeacherId
+            AktifMi = ders.IsActive, OgretmenId = ders.TeacherId,
+            SinifIdleri = ders.Classrooms.Select(cc => cc.ClassroomId).ToList()
         };
-        await OgretmenListesiDoldur(model);
+        await ListeleriDoldur(model);
         ViewData["Title"] = "Dersi Düzenle";
         return View("Form", model);
     }
@@ -81,7 +92,10 @@ public class DersController : AdminBaseController
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, DersFormViewModel model)
     {
-        var ders = await _uow.Courses.GetByIdAsync(id);
+        var ders = await _uow.Courses.Query()
+            .Include(d => d.Classrooms)
+            .Include(d => d.Assignments).ThenInclude(o => o.Classrooms)
+            .FirstOrDefaultAsync(d => d.Id == id);
         if (ders is null) return NotFound();
         if (!YetkiliMi(ders)) return Forbid();
 
@@ -90,7 +104,7 @@ public class DersController : AdminBaseController
         await Dogrula(model);
         if (!ModelState.IsValid)
         {
-            await OgretmenListesiDoldur(model);
+            await ListeleriDoldur(model);
             ViewData["Title"] = "Dersi Düzenle";
             return View("Form", model);
         }
@@ -100,6 +114,20 @@ public class DersController : AdminBaseController
         ders.Description = model.Aciklama;
         ders.IsActive = model.AktifMi;
         ders.TeacherId = model.OgretmenId;
+
+        // Sınıf listesini formdaki seçimle eşitle
+        var secilen = model.SinifIdleri.ToHashSet();
+        foreach (var cc in ders.Classrooms.Where(cc => !secilen.Contains(cc.ClassroomId)).ToList())
+        {
+            ders.Classrooms.Remove(cc);
+            // Dersten çıkarılan sınıf, dersin ödevlerinden de çıkarılır
+            foreach (var odev in ders.Assignments)
+                foreach (var ac in odev.Classrooms.Where(ac => ac.ClassroomId == cc.ClassroomId).ToList())
+                    odev.Classrooms.Remove(ac);
+        }
+        foreach (var sinifId in secilen.Where(s => ders.Classrooms.All(cc => cc.ClassroomId != s)))
+            ders.Classrooms.Add(new CourseClassroom { ClassroomId = sinifId });
+
         await _uow.SaveAsync();
         Basari("Ders güncellendi.");
         return RedirectToAction(nameof(Index));
@@ -124,68 +152,54 @@ public class DersController : AdminBaseController
         return RedirectToAction(nameof(Index));
     }
 
-    // ---------- Öğrenci kayıtları ----------
+    // ---------- Dersin öğrencileri (sınıf sınıf) ----------
 
-    public async Task<IActionResult> Ogrenciler(int id)
+    /// <summary>
+    /// Dersin öğrencileri. Öğretmen önce sınıf seçer ve yalnızca o sınıfın öğrencilerini görür;
+    /// sınıf seçilmezse dersin ilk sınıfı açılır. Öğrenci eklemek/çıkarmak sınıf yönetiminden yapılır.
+    /// </summary>
+    public async Task<IActionResult> Ogrenciler(int id, int? sinifId)
     {
         var ders = await _uow.Courses.Query()
-            .Include(d => d.Enrollments).ThenInclude(k => k.Student)
+            .Include(d => d.Classrooms).ThenInclude(cc => cc.Classroom).ThenInclude(s => s.Students)
             .FirstOrDefaultAsync(d => d.Id == id);
         if (ders is null) return NotFound();
         if (!YetkiliMi(ders)) return Forbid();
 
-        var kayitliIdler = ders.Enrollments.Select(k => k.StudentId).ToList();
-        var eklenebilir = await _uow.Users.QueryInRole(Role.Student)
-            .Where(k => k.IsActive && !kayitliIdler.Contains(k.Id))
-            .OrderBy(k => k.FullName)
-            .Select(k => new SelectListItem($"{k.FullName} ({k.StudentNumber})", k.Id.ToString()))
-            .ToListAsync();
+        var siniflar = ders.Classrooms.Select(cc => cc.Classroom).OrderBy(s => s.Name).ToList();
+        var secili = siniflar.FirstOrDefault(s => s.Id == sinifId) ?? siniflar.FirstOrDefault();
 
         var model = new DersOgrencileriViewModel
         {
             DersId = ders.Id,
             DersAdi = ders.Name,
             DersKodu = ders.Code,
-            Kayitlilar = ders.Enrollments
-                .OrderBy(k => k.Student.FullName)
-                .Select(k => (k.Id, k.StudentId, k.Student.FullName, k.Student.StudentNumber, k.Student.Email ?? "", k.CreatedAt))
-                .ToList(),
-            EklenebilirOgrenciler = eklenebilir
+            Siniflar = siniflar.Select(s => (s.Id, s.Name, s.Students.Count)).ToList(),
+            SeciliSinifId = secili?.Id
         };
-        ViewData["Title"] = $"{ders.Code} - Kayıtlı Öğrenciler";
-        return View(model);
-    }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> OgrenciEkle(int dersId, int ogrenciId)
-    {
-        var ders = await _uow.Courses.GetByIdAsync(dersId);
-        if (ders is null) return NotFound();
-        if (!YetkiliMi(ders)) return Forbid();
-
-        var ogrenciVar = await _uow.Users.IsInRoleAsync(ogrenciId, Role.Student);
-        var zatenKayitli = await _uow.Enrollments.AnyAsync(k => k.CourseId == dersId && k.StudentId == ogrenciId);
-        if (ogrenciVar && !zatenKayitli)
+        if (secili is not null)
         {
-            await _uow.Enrollments.AddAsync(new Enrollment { CourseId = dersId, StudentId = ogrenciId });
-            await _uow.SaveAsync();
-            Basari("Öğrenci derse eklendi.");
+            // Seçili sınıfa verilmiş ödevler ve bu sınıftaki öğrencilerin o ödevlere teslimleri
+            model.OdevSayisi = await _uow.Assignments.CountAsync(o => o.CourseId == id
+                && o.Classrooms.Any(ac => ac.ClassroomId == secili.Id));
+            model.Ogrenciler = (await _uow.Users.Query()
+                .Where(u => u.ClassroomId == secili.Id)
+                .OrderBy(u => u.FullName)
+                .Select(u => new
+                {
+                    u.FullName,
+                    u.StudentNumber,
+                    u.Email,
+                    Teslim = u.Submissions.Count(t => t.Assignment.CourseId == id)
+                })
+                .ToListAsync())
+                .Select(x => (x.FullName, x.StudentNumber, x.Email ?? "", x.Teslim))
+                .ToList();
         }
-        return RedirectToAction(nameof(Ogrenciler), new { id = dersId });
-    }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> OgrenciCikar(int kayitId)
-    {
-        var kayit = await _uow.Enrollments.Query().Include(k => k.Course)
-            .FirstOrDefaultAsync(k => k.Id == kayitId);
-        if (kayit is null) return NotFound();
-        if (!YetkiliMi(kayit.Course)) return Forbid();
-
-        _uow.Enrollments.Remove(kayit);
-        await _uow.SaveAsync();
-        Basari("Öğrenci dersten çıkarıldı.");
-        return RedirectToAction(nameof(Ogrenciler), new { id = kayit.CourseId });
+        ViewData["Title"] = $"{ders.Code} - Öğrenciler";
+        return View(model);
     }
 
     // ---------- Yardımcılar ----------
@@ -200,14 +214,24 @@ public class DersController : AdminBaseController
 
         if (!await _uow.Users.IsInRoleAsync(model.OgretmenId, Role.Teacher))
             ModelState.AddModelError(nameof(model.OgretmenId), "Geçerli bir öğretmen seçiniz.");
+
+        var gecerliSiniflar = await _uow.Classrooms.Query().Select(s => s.Id).ToListAsync();
+        if (model.SinifIdleri.Any(s => !gecerliSiniflar.Contains(s)))
+            ModelState.AddModelError(nameof(model.SinifIdleri), "Geçersiz sınıf seçimi.");
     }
 
-    private async Task OgretmenListesiDoldur(DersFormViewModel model)
+    private async Task ListeleriDoldur(DersFormViewModel model)
     {
         model.Ogretmenler = await _uow.Users.QueryInRole(Role.Teacher)
             .Where(k => k.IsActive)
             .OrderBy(k => k.FullName)
             .Select(k => new SelectListItem(k.FullName, k.Id.ToString()))
             .ToListAsync();
+        model.Siniflar = (await _uow.Classrooms.Query()
+                .OrderBy(s => s.Name)
+                .Select(s => new { s.Id, s.Name, Sayi = s.Students.Count })
+                .ToListAsync())
+            .Select(s => new SelectListItem($"{s.Name} ({s.Sayi} öğrenci)", s.Id.ToString(), model.SinifIdleri.Contains(s.Id)))
+            .ToList();
     }
 }

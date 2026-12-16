@@ -1,25 +1,46 @@
 @model PagedList<Assignment>
+@{
+    var siniflar = (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Siniflar;
+    var sinifId = (int?)ViewBag.SinifId;
+}
+
+@* Sınıf filtresi: seçilince yalnızca o sınıfa verilen ödevler ve o sınıfın teslim oranı gösterilir *@
+<form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <label for="sinifFiltre" class="small text-secondary">Sınıf</label>
+    <select id="sinifFiltre" name="sinifId" class="form-select" style="width: 240px" onchange="this.form.submit()">
+        <option value="">Tüm sınıflar</option>
+        @foreach (var s in siniflar)
+        {
+            <option value="@s.Value" selected="@s.Selected">@s.Text</option>
+        }
+    </select>
+    <noscript><button class="btn btn-light">Uygula</button></noscript>
+</form>
 
 <div class="card">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Ödev</th><th>Ders</th><th>Teslim Tarihi</th><th style="min-width:200px">Teslim Oranı</th><th class="text-center">Bekleyen</th><th></th></tr>
+                <tr><th>Ödev</th><th>Ders</th><th>Sınıflar</th><th>Teslim Tarihi</th><th style="min-width:200px">Teslim Oranı</th><th class="text-center">Bekleyen</th><th></th></tr>
             </thead>
             <tbody>
                 @if (!Model.Any())
                 {
-                    <tr><td colspan="6" class="text-center text-muted py-4">Ödev yok.</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted py-4">Ödev yok.</td></tr>
                 }
                 @foreach (var o in Model)
                 {
-                    var kayitli = o.Course.Enrollments.Count;
-                    var teslim = o.Submissions.Count;
+                    // Ödevden sorumlu öğrenciler: filtre varsa yalnızca o sınıf, yoksa ödevin bütün sınıfları
+                    var sinifIdleri = sinifId is int f ? new HashSet<int> { f } : o.Classrooms.Select(ac => ac.ClassroomId).ToHashSet();
+                    var kayitli = o.Classrooms.Where(ac => sinifIdleri.Contains(ac.ClassroomId)).Sum(ac => ac.Classroom.Students.Count);
+                    var teslimler = o.Submissions.Where(t => t.Student.ClassroomId is int c && sinifIdleri.Contains(c)).ToList();
+                    var teslim = teslimler.Count;
                     var oran = kayitli == 0 ? 0 : (int)Math.Round(teslim * 100.0 / kayitli);
-                    var bekleyen = o.Submissions.Count(t => t.Status == SubmissionStatus.Pending);
+                    var bekleyen = teslimler.Count(t => t.Status == SubmissionStatus.Pending);
                     <tr>
                         <td class="fw-semibold">@o.Title</td>
                         <td class="small">@o.Course.Code</td>
+                        <td class="small">@string.Join(", ", o.Classrooms.Select(ac => ac.Classroom.Name).OrderBy(a => a))</td>
                         <td class="small">@o.DueDate.ToString("dd MMM yyyy, HH:mm")</td>
                         <td>
                             <div class="d-flex align-items-center gap-2">
@@ -33,7 +54,7 @@
                             @if (bekleyen > 0) { <span class="badge text-bg-warning">@bekleyen</span> } else { <span class="text-muted">-</span> }
                         </td>
                         <td class="text-end">
-                            <a asp-action="Odev" asp-route-id="@o.Id" class="btn btn-sm btn-primary">İncele</a>
+                            <a asp-action="Odev" asp-route-id="@o.Id" asp-route-sinifId="@sinifId" class="btn btn-sm btn-primary">İncele</a>
                         </td>
                     </tr>
                 }

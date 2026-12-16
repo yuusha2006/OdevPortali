@@ -1,25 +1,31 @@
 @model List<OgrenciDersItem>
 @{
     ViewData["Title"] = "Derslerim";
+    var sinif = ViewBag.SinifAdi as string;
 }
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-    <div>
-        <h1 class="h3 mb-1">Derslerim</h1>
-        <p class="text-secondary mb-0">Yeni bir derse katılmak için öğretmeninin paylaştığı ders kodunu gir.</p>
-    </div>
-    <form asp-action="DerseKatil" method="post" class="d-flex gap-2">
-        <label for="dersKodu" class="visually-hidden">Ders kodu</label>
-        <input id="dersKodu" name="kod" class="form-control" placeholder="Ders kodu, ör. BSM301" required maxlength="20"
-               style="text-transform: uppercase; width: 14rem" />
-        <button type="submit" class="btn btn-primary text-nowrap">Derse katıl</button>
-    </form>
+<div class="mb-4">
+    <h1 class="h3 mb-1">Derslerim</h1>
+    <p class="text-secondary mb-0">
+        @if (sinif is not null)
+        {
+            @:Sınıfın: <strong class="text-body">@sinif</strong>. Sınıfına açılan derslere kendiliğinden kayıtlısın.
+        }
+        else
+        {
+            @:Henüz bir sınıfa atanmadın. Sınıfın atanınca derslerin burada görünür.
+        }
+    </p>
 </div>
 
 @if (!Model.Any())
 {
     <div class="card"><div class="bos-durum">
         <i class="bi bi-journal-plus"></i>
-        <p class="mt-2 mb-0">Henüz bir derse kayıtlı değilsin. Yukarıdaki alana ders kodunu yazarak başla.</p>
+        <p class="mt-2 mb-0">
+            @(sinif is null
+                ? "Sınıfın atanmadığı için dersin yok. Yöneticiye başvur."
+                : "Sınıfına henüz ders açılmadı.")
+        </p>
     </div></div>
 }
 else

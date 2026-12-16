@@ -18,6 +18,7 @@ public static class Yetkiler
     public const string DuyuruYonet = "Duyuru.Yonet";
     public const string KullaniciYonet = "Kullanici.Yonet";
     public const string RolYonet = "Rol.Yonet";
+    public const string SinifYonet = "Sinif.Yonet";
 
     public record Tanim(string Kod, string Ad, string Aciklama);
 
@@ -30,7 +31,8 @@ public static class Yetkiler
         new Tanim(TeslimNotlandir, "Teslim değerlendirme", "Teslimleri indirir, not verir, iade eder."),
         new Tanim(DuyuruYonet, "Duyuru yönetimi", "Ders duyurusu yayınlar, düzenler, siler."),
         new Tanim(TumDersler, "Tüm derslere erişim", "Yalnızca kendi dersleri değil, sistemdeki bütün dersler üzerinde işlem yapar; genel duyuru yayınlar."),
-        new Tanim(KullaniciYonet, "Kullanıcı yönetimi", "Kullanıcı ekler, düzenler, rolünü değiştirir, pasif yapar."),
+        new Tanim(KullaniciYonet, "Kullanıcı yönetimi", "Kullanıcı ekler, düzenler, rolünü ve sınıfını değiştirir, pasif yapar."),
+        new Tanim(SinifYonet, "Sınıf yönetimi", "Sınıf (öğrenci grubu) ekler, düzenler, siler; sınıfların öğrencilerini ve derslerini görür."),
         new Tanim(RolYonet, "Rol ve yetki yönetimi", "Rol ekler, siler ve rollerin yetkilerini değiştirir.")
     };
 }

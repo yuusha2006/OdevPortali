@@ -22,10 +22,13 @@ public class AppUser : IdentityUser<int>, IEntity
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 
+    /// <summary>Öğrencinin sınıfı (öğretmen ve yöneticide boş).</summary>
+    public int? ClassroomId { get; set; }
+    public Classroom? Classroom { get; set; }
+
     // Navigation
     public ICollection<AppUserRole> UserRoles { get; set; } = new List<AppUserRole>();
     public ICollection<Course> TaughtCourses { get; set; } = new List<Course>();
-    public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
     public ICollection<Submission> Submissions { get; set; } = new List<Submission>();
     public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>();
     public ICollection<Notification> Notifications { get; set; } = new List<Notification>();

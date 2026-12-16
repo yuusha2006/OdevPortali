@@ -21,9 +21,9 @@ public class HomeController : Controller
         var ogrenciMi = User.IsInRole(nameof(Role.Student));
         var id = User.GetUserId();
 
-        // Genel duyurular herkese, ders duyuruları yalnızca o derse kayıtlı öğrenciye
+        // Genel duyurular herkese, ders duyuruları yalnızca dersin açık olduğu sınıftaki öğrenciye
         model.Duyurular = await _uow.Announcements.Query()
-            .Where(d => d.CourseId == null || (ogrenciMi && d.Course!.Enrollments.Any(k => k.StudentId == id)))
+            .Where(d => d.CourseId == null || (ogrenciMi && d.Course!.Classrooms.Any(cc => cc.Classroom.Students.Any(s => s.Id == id))))
             .Include(d => d.Course)
             .OrderByDescending(d => d.CreatedAt)
             .Take(6)

@@ -9,7 +9,7 @@ public interface IUnitOfWork
     ICourseRepository Courses { get; }
     IAssignmentRepository Assignments { get; }
     ISubmissionRepository Submissions { get; }
-    IRepository<Enrollment> Enrollments { get; }
+    IRepository<Classroom> Classrooms { get; }
     IRepository<Announcement> Announcements { get; }
     IRepository<Notification> Notifications { get; }
 

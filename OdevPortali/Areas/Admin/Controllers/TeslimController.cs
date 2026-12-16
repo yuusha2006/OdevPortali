@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using OdevPortali.Models;
 using OdevPortali.Models.Entities;
@@ -23,41 +24,67 @@ public class TeslimController : AdminBaseController
         _bildirim = bildirim;
     }
 
-    /// <summary>Ödev bazında teslim özetleri.</summary>
-    public async Task<IActionResult> Index(int sayfa = 1)
+    /// <summary>
+    /// Ödev bazında teslim özetleri. Sınıf seçilirse yalnızca o sınıfa verilen ödevler listelenir ve
+    /// teslim oranı o sınıfın öğrencilerine göre hesaplanır.
+    /// </summary>
+    public async Task<IActionResult> Index(int? sinifId, int sayfa = 1)
     {
         var tumDersler = TumDerslereErisim;
         var benimId = AktifKullaniciId;
         var odevler = await _uow.Assignments.GetPagedAsync(sayfa, 10, q => q
-            .Where(o => tumDersler || o.Course.TeacherId == benimId)
-            .Include(o => o.Course).ThenInclude(d => d.Enrollments)
-            .Include(o => o.Submissions)
+            .Where(o => (tumDersler || o.Course.TeacherId == benimId)
+                        && (sinifId == null || o.Classrooms.Any(ac => ac.ClassroomId == sinifId)))
+            .Include(o => o.Course)
+            .Include(o => o.Classrooms).ThenInclude(ac => ac.Classroom).ThenInclude(s => s.Students)
+            .Include(o => o.Submissions).ThenInclude(t => t.Student)
+            .AsSplitQuery()
             .OrderByDescending(o => o.DueDate).ThenBy(o => o.Id));
+
+        // Filtre seçenekleri: kullanıcının derslerinin açık olduğu sınıflar
+        ViewBag.Siniflar = await _uow.Classrooms.Query()
+            .Where(s => s.Courses.Any(cc => tumDersler || cc.Course.TeacherId == benimId))
+            .OrderBy(s => s.Name)
+            .Select(s => new SelectListItem(s.Name, s.Id.ToString(), s.Id == sinifId))
+            .ToListAsync();
+        ViewBag.SinifId = sinifId;
         ViewData["Title"] = "Teslimler";
         return View(odevler);
     }
 
-    /// <summary>Tek bir ödevin teslimleri + teslim etmeyen öğrenciler.</summary>
-    public async Task<IActionResult> Odev(int id)
+    /// <summary>
+    /// Tek bir ödevin teslimleri + teslim etmeyen öğrenciler, sınıf sınıf. Varsayılan olarak ödevin ilk sınıfı açılır;
+    /// "Tüm sınıflar" seçilirse (tumu=true) ödevin bütün sınıfları birlikte listelenir.
+    /// </summary>
+    public async Task<IActionResult> Odev(int id, int? sinifId, bool tumu = false)
     {
         var odev = await _uow.Assignments.Query()
-            .Include(o => o.Course).ThenInclude(d => d.Enrollments).ThenInclude(k => k.Student)
+            .Include(o => o.Course)
+            .Include(o => o.Classrooms).ThenInclude(ac => ac.Classroom).ThenInclude(s => s.Students)
             .Include(o => o.Submissions)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(o => o.Id == id);
         if (odev is null) return NotFound();
         if (!TumDerslereErisim && odev.Course.TeacherId != AktifKullaniciId) return Forbid();
 
+        var siniflar = odev.Classrooms.Select(ac => ac.Classroom).OrderBy(s => s.Name).ToList();
+        var secili = tumu ? null : siniflar.FirstOrDefault(s => s.Id == sinifId) ?? siniflar.FirstOrDefault();
+        var gosterilen = secili is null ? siniflar : new List<Classroom> { secili };
+
         var model = new OdevTeslimleriViewModel
         {
             Odev = odev,
-            Satirlar = odev.Course.Enrollments
-                .Select(k => new TeslimSatiri
+            Siniflar = siniflar.Select(s => (s.Id, s.Name, s.Students.Count)).ToList(),
+            SeciliSinifId = secili?.Id,
+            Satirlar = gosterilen
+                .SelectMany(s => s.Students.Select(o => new TeslimSatiri
                 {
-                    OgrenciId = k.StudentId,
-                    AdSoyad = k.Student.FullName,
-                    OgrenciNo = k.Student.StudentNumber,
-                    Teslim = odev.Submissions.FirstOrDefault(t => t.StudentId == k.StudentId)
-                })
+                    OgrenciId = o.Id,
+                    AdSoyad = o.FullName,
+                    OgrenciNo = o.StudentNumber,
+                    SinifAdi = s.Name,
+                    Teslim = odev.Submissions.FirstOrDefault(t => t.StudentId == o.Id)
+                }))
                 .OrderBy(s => s.Teslim is null).ThenBy(s => s.AdSoyad)
                 .ToList()
         };

@@ -16,12 +16,12 @@
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Ödev</th><th>Ders</th><th>Teslim Tarihi</th><th class="text-center">Teslim</th><th>Durum</th><th class="text-end">İşlemler</th></tr>
+                <tr><th>Ödev</th><th>Ders</th><th>Sınıflar</th><th>Teslim Tarihi</th><th class="text-center">Teslim</th><th>Durum</th><th class="text-end">İşlemler</th></tr>
             </thead>
             <tbody>
                 @if (!Model.Any())
                 {
-                    <tr><td colspan="6" class="text-center text-muted py-4">Ödev bulunamadı.</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted py-4">Ödev bulunamadı.</td></tr>
                 }
                 @foreach (var o in Model)
                 {
@@ -32,6 +32,7 @@
                             <div class="small text-muted">Maks. @o.MaxScore puan · @o.AllowedExtensions</div>
                         </td>
                         <td class="small">@o.Course.Code</td>
+                        <td class="small">@string.Join(", ", o.Classrooms.Select(ac => ac.Classroom.Name).OrderBy(a => a))</td>
                         <td class="small">@o.DueDate.ToString("dd MMM yyyy, HH:mm")</td>
                         <td class="text-center">
                             @o.Submissions.Count

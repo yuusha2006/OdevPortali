@@ -10,7 +10,7 @@
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Kod</th><th>Ders Adı</th><th>Öğretmen</th>
+                    <th>Kod</th><th>Ders Adı</th><th>Öğretmen</th><th>Sınıflar</th>
                     <th class="text-center">Öğrenci</th><th class="text-center">Ödev</th><th>Durum</th>
                     <th class="text-end">İşlemler</th>
                 </tr>
@@ -18,7 +18,7 @@
             <tbody>
                 @if (!Model.Any())
                 {
-                    <tr><td colspan="7" class="text-center text-muted py-4">Henüz ders yok.</td></tr>
+                    <tr><td colspan="8" class="text-center text-muted py-4">Henüz ders yok.</td></tr>
                 }
                 @foreach (var d in Model)
                 {
@@ -26,7 +26,14 @@
                         <td class="fw-semibold">@d.Code</td>
                         <td>@d.Name</td>
                         <td>@d.Teacher.FullName</td>
-                        <td class="text-center">@d.Enrollments.Count</td>
+                        <td>
+                            @foreach (var cc in d.Classrooms.OrderBy(cc => cc.Classroom.Name))
+                            {
+                                <span class="badge text-bg-light border fw-normal me-1">@cc.Classroom.Name</span>
+                            }
+                            @if (!d.Classrooms.Any()) { <span class="small text-warning">Sınıf yok</span> }
+                        </td>
+                        <td class="text-center">@d.Classrooms.Sum(cc => cc.Classroom.Students.Count)</td>
                         <td class="text-center">@d.Assignments.Count</td>
                         <td>
                             @if (d.IsActive) { <span class="badge text-bg-success">Aktif</span> }

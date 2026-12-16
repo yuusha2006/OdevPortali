@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OdevPortali.Extensions;
 using OdevPortali.Models;
 using OdevPortali.Models.Entities;
@@ -76,22 +77,25 @@ public class AccountController : Controller
     }
 
     [HttpGet]
-    public IActionResult Register()
+    public async Task<IActionResult> Register()
     {
         if (User.Identity?.IsAuthenticated == true) return RedirectToAction("Index", "Home");
+        await SiniflariDoldur();
         return View();
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
-        if (!ModelState.IsValid) return View(model);
+        if (ModelState.IsValid && !await _uow.Classrooms.AnyAsync(s => s.Id == model.SinifId))
+            ModelState.AddModelError(nameof(model.SinifId), "Geçerli bir sınıf seçiniz.");
+        if (!ModelState.IsValid) return await KayitFormu(model);
 
         var ogrenciNo = model.OgrenciNo.Trim();
         if (await _uow.Users.AnyAsync(k => k.StudentNumber == ogrenciNo))
         {
             ModelState.AddModelError(nameof(model.OgrenciNo), "Bu öğrenci numarası zaten kayıtlı.");
-            return View(model);
+            return await KayitFormu(model);
         }
 
         var email = model.Email.Trim().ToLowerInvariant();
@@ -100,7 +104,8 @@ public class AccountController : Controller
             UserName = email,          // Identity'de kullanıcı adı olarak e-posta kullanılır
             Email = email,
             FullName = model.AdSoyad.Trim(),
-            StudentNumber = ogrenciNo
+            StudentNumber = ogrenciNo,
+            ClassroomId = model.SinifId // öğrenci sınıfına açılan derslere kendiliğinden kayıtlı olur
         };
 
         // CreateAsync: e-posta tekrarı ve şifre kurallarını kontrol eder, şifreyi hash'leyip kaydeder
@@ -108,7 +113,7 @@ public class AccountController : Controller
         if (!sonuc.Succeeded)
         {
             HatalariEkle(sonuc, nameof(model.Sifre));
-            return View(model);
+            return await KayitFormu(model);
         }
 
         // Dışarıdan kayıt olan herkes "Student" rolündedir. Öğretmenleri Admin ekler.
@@ -197,6 +202,17 @@ public class AccountController : Controller
     }
 
     public IActionResult AccessDenied() => View();
+
+    private async Task SiniflariDoldur() =>
+        ViewBag.Siniflar = await _uow.Classrooms.Query().OrderBy(s => s.Name)
+            .Select(s => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(s.Name, s.Id.ToString()))
+            .ToListAsync();
+
+    private async Task<IActionResult> KayitFormu(RegisterViewModel model)
+    {
+        await SiniflariDoldur();
+        return View(nameof(Register), model);
+    }
 
     /// <summary>Identity'nin döndürdüğü hataları forma ekler (e-posta hatası e-posta alanına).</summary>
     private void HatalariEkle(IdentityResult sonuc, string varsayilanAlan)

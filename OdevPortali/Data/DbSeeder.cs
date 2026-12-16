@@ -12,6 +12,9 @@ namespace OdevPortali.Data;
 /// </summary>
 public static class DbSeeder
 {
+    /// <summary>Temel veride oluşturulan ilk sınıfın adı (demo verisi de bunu kullanır).</summary>
+    public const string VarsayilanSinif = "Bilgisayar Müh. 2-A";
+
     public static async Task SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
@@ -34,7 +37,7 @@ public static class DbSeeder
     /// Roller (Admin, Teacher, Student) migration'da HasData ile eklenmiştir.
     /// </summary>
     public static async Task<AppUser> KullaniciOlusturAsync(UserManager<AppUser> userManager,
-        string ad, string email, Role rol, string sifre, string? ogrenciNo = null)
+        string ad, string email, Role rol, string sifre, string? ogrenciNo = null, int? sinifId = null)
     {
         var k = new AppUser
         {
@@ -42,7 +45,8 @@ public static class DbSeeder
             Email = email,
             EmailConfirmed = true,
             FullName = ad,
-            StudentNumber = ogrenciNo
+            StudentNumber = ogrenciNo,
+            ClassroomId = sinifId
         };
         var sonuc = await userManager.CreateAsync(k, sifre);
         if (sonuc.Succeeded)
@@ -62,8 +66,13 @@ public static class DbSeeder
             seed["AdminEmail"] ?? "admin@odevportali.test", Role.Admin, sifre);
         var ogretmen = await KullaniciOlusturAsync(userManager, "Demo Öğretmen",
             seed["OgretmenEmail"] ?? "ogretmen@odevportali.test", Role.Teacher, sifre);
-        var ogrenci = await KullaniciOlusturAsync(userManager, "Demo Öğrenci",
-            seed["OgrenciEmail"] ?? "ogrenci@odevportali.test", Role.Student, sifre, "B000000000");
+        // Demo öğrencinin sınıfı; ders bu sınıfa açılır, öğrenci derse kendiliğinden kayıtlı olur
+        var sinif = new Classroom { Name = VarsayilanSinif, Description = "2. sınıf, A şubesi" };
+        db.Classrooms.Add(sinif);
+        await db.SaveChangesAsync();
+
+        await KullaniciOlusturAsync(userManager, "Demo Öğrenci",
+            seed["OgrenciEmail"] ?? "ogrenci@odevportali.test", Role.Student, sifre, "B000000000", sinif.Id);
 
         var ders = new Course
         {
@@ -72,17 +81,19 @@ public static class DbSeeder
             Description = "ASP.NET Core MVC ile web uygulama geliştirme.",
             TeacherId = ogretmen.Id
         };
+        ders.Classrooms.Add(new CourseClassroom { ClassroomId = sinif.Id });
         db.Courses.Add(ders);
         await db.SaveChangesAsync();
 
-        db.Enrollments.Add(new Enrollment { CourseId = ders.Id, StudentId = ogrenci.Id });
-        db.Assignments.Add(new Assignment
+        var odev = new Assignment
         {
             CourseId = ders.Id,
             Title = "MVC Giriş Ödevi",
             Description = "Basit bir ASP.NET Core MVC projesi oluşturup zip olarak yükleyiniz.",
             DueDate = DateTime.Today.AddDays(7).AddHours(23).AddMinutes(59)
-        });
+        };
+        odev.Classrooms.Add(new AssignmentClassroom { ClassroomId = sinif.Id });
+        db.Assignments.Add(odev);
         db.Announcements.Add(new Announcement
         {
             Title = "Ödev Dağıtım Portalına Hoş Geldiniz",

@@ -259,6 +259,10 @@ namespace OdevPortali.Data.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ClassroomId")
+                        .HasColumnType("int")
+                        .HasColumnName("SinifId");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
@@ -323,6 +327,8 @@ namespace OdevPortali.Data.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClassroomId");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -419,6 +425,54 @@ namespace OdevPortali.Data.Migrations
                     b.ToTable("Odevler", (string)null);
                 });
 
+            modelBuilder.Entity("OdevPortali.Models.Entities.AssignmentClassroom", b =>
+                {
+                    b.Property<int>("AssignmentId")
+                        .HasColumnType("int")
+                        .HasColumnName("OdevId");
+
+                    b.Property<int>("ClassroomId")
+                        .HasColumnType("int")
+                        .HasColumnName("SinifId");
+
+                    b.HasKey("AssignmentId", "ClassroomId");
+
+                    b.HasIndex("ClassroomId");
+
+                    b.ToTable("OdevSiniflari", (string)null);
+                });
+
+            modelBuilder.Entity("OdevPortali.Models.Entities.Classroom", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OlusturmaTarihi");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Aciklama");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("Ad");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Siniflar", (string)null);
+                });
+
             modelBuilder.Entity("OdevPortali.Models.Entities.Course", b =>
                 {
                     b.Property<int>("Id")
@@ -466,34 +520,21 @@ namespace OdevPortali.Data.Migrations
                     b.ToTable("Dersler", (string)null);
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Enrollment", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.CourseClassroom", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
                     b.Property<int>("CourseId")
                         .HasColumnType("int")
                         .HasColumnName("DersId");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("OlusturmaTarihi");
-
-                    b.Property<int>("StudentId")
+                    b.Property<int>("ClassroomId")
                         .HasColumnType("int")
-                        .HasColumnName("OgrenciId");
+                        .HasColumnName("SinifId");
 
-                    b.HasKey("Id");
+                    b.HasKey("CourseId", "ClassroomId");
 
-                    b.HasIndex("StudentId");
+                    b.HasIndex("ClassroomId");
 
-                    b.HasIndex("CourseId", "StudentId")
-                        .IsUnique();
-
-                    b.ToTable("DersKayitlari", (string)null);
+                    b.ToTable("DersSiniflari", (string)null);
                 });
 
             modelBuilder.Entity("OdevPortali.Models.Entities.Notification", b =>
@@ -666,6 +707,16 @@ namespace OdevPortali.Data.Migrations
                     b.Navigation("Course");
                 });
 
+            modelBuilder.Entity("OdevPortali.Models.Entities.AppUser", b =>
+                {
+                    b.HasOne("OdevPortali.Models.Entities.Classroom", "Classroom")
+                        .WithMany("Students")
+                        .HasForeignKey("ClassroomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Classroom");
+                });
+
             modelBuilder.Entity("OdevPortali.Models.Entities.AppUserRole", b =>
                 {
                     b.HasOne("OdevPortali.Models.Entities.AppRole", "Role")
@@ -696,6 +747,25 @@ namespace OdevPortali.Data.Migrations
                     b.Navigation("Course");
                 });
 
+            modelBuilder.Entity("OdevPortali.Models.Entities.AssignmentClassroom", b =>
+                {
+                    b.HasOne("OdevPortali.Models.Entities.Assignment", "Assignment")
+                        .WithMany("Classrooms")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OdevPortali.Models.Entities.Classroom", "Classroom")
+                        .WithMany("Assignments")
+                        .HasForeignKey("ClassroomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Assignment");
+
+                    b.Navigation("Classroom");
+                });
+
             modelBuilder.Entity("OdevPortali.Models.Entities.Course", b =>
                 {
                     b.HasOne("OdevPortali.Models.Entities.AppUser", "Teacher")
@@ -707,23 +777,23 @@ namespace OdevPortali.Data.Migrations
                     b.Navigation("Teacher");
                 });
 
-            modelBuilder.Entity("OdevPortali.Models.Entities.Enrollment", b =>
+            modelBuilder.Entity("OdevPortali.Models.Entities.CourseClassroom", b =>
                 {
+                    b.HasOne("OdevPortali.Models.Entities.Classroom", "Classroom")
+                        .WithMany("Courses")
+                        .HasForeignKey("ClassroomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("OdevPortali.Models.Entities.Course", "Course")
-                        .WithMany("Enrollments")
+                        .WithMany("Classrooms")
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("OdevPortali.Models.Entities.AppUser", "Student")
-                        .WithMany("Enrollments")
-                        .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                    b.Navigation("Classroom");
 
                     b.Navigation("Course");
-
-                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("OdevPortali.Models.Entities.Notification", b =>
@@ -765,8 +835,6 @@ namespace OdevPortali.Data.Migrations
                 {
                     b.Navigation("Announcements");
 
-                    b.Navigation("Enrollments");
-
                     b.Navigation("Notifications");
 
                     b.Navigation("Submissions");
@@ -778,7 +846,18 @@ namespace OdevPortali.Data.Migrations
 
             modelBuilder.Entity("OdevPortali.Models.Entities.Assignment", b =>
                 {
+                    b.Navigation("Classrooms");
+
                     b.Navigation("Submissions");
+                });
+
+            modelBuilder.Entity("OdevPortali.Models.Entities.Classroom", b =>
+                {
+                    b.Navigation("Assignments");
+
+                    b.Navigation("Courses");
+
+                    b.Navigation("Students");
                 });
 
             modelBuilder.Entity("OdevPortali.Models.Entities.Course", b =>
@@ -787,7 +866,7 @@ namespace OdevPortali.Data.Migrations
 
                     b.Navigation("Assignments");
 
-                    b.Navigation("Enrollments");
+                    b.Navigation("Classrooms");
                 });
 #pragma warning restore 612, 618
         }

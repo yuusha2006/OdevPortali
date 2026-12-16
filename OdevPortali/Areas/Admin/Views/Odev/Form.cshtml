@@ -19,6 +19,25 @@
                     </select>
                     <span asp-validation-for="DersId" class="text-danger small"></span>
                 </div>
+                @* Ödevin verileceği sınıflar: yalnızca seçili dersin açık olduğu sınıflar gösterilir *@
+                <fieldset class="col-12">
+                    <legend class="form-label fs-6 mb-1">@Html.DisplayNameFor(m => m.SinifIdleri)</legend>
+                    <p class="small text-secondary mb-2">Ödevi yalnızca seçilen sınıflardaki öğrenciler görür ve teslim eder.</p>
+                    <div class="d-flex flex-wrap gap-2" id="sinifKutulari">
+                        @foreach (var s in Model.DersSiniflari)
+                        {
+                            var id = $"odev-sinif-{s.DersId}-{s.SinifId}";
+                            var gorunur = s.DersId == Model.DersId;
+                            <span class="sinif-secenek @(gorunur ? "" : "d-none")" data-ders="@s.DersId">
+                                <input type="checkbox" class="btn-check" name="SinifIdleri" value="@s.SinifId" id="@id" autocomplete="off"
+                                       checked="@(gorunur && Model.SinifIdleri.Contains(s.SinifId))" disabled="@(!gorunur)" />
+                                <label class="btn btn-outline-primary btn-sm" for="@id">@s.SinifAdi</label>
+                            </span>
+                        }
+                    </div>
+                    <p class="small text-warning mb-0 mt-1 d-none" id="sinifYok">Bu ders henüz bir sınıfa açılmamış. Önce dersi düzenleyip sınıf seçin.</p>
+                    <span asp-validation-for="SinifIdleri" class="text-danger small"></span>
+                </fieldset>
                 <div class="col-12">
                     <label asp-for="Aciklama" class="form-label"></label>
                     <textarea asp-for="Aciklama" class="form-control" rows="6"></textarea>
@@ -73,4 +92,29 @@
     </div>
 </div>
 
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Ders değişince yalnızca o dersin sınıfları görünür; yeni seçilen derste bütün sınıflar işaretli gelir.
+        // Gizlenen kutucuklar disabled yapılır, böylece forma gönderilmez.
+        (() => {
+            const ders = document.getElementById('DersId');
+            const secenekler = [...document.querySelectorAll('.sinif-secenek')];
+            const uyari = document.getElementById('sinifYok');
+            function guncelle(hepsiniSec) {
+                let gorunen = 0;
+                secenekler.forEach(s => {
+                    const kutu = s.querySelector('input');
+                    const goster = s.dataset.ders === ders.value;
+                    s.classList.toggle('d-none', !goster);
+                    kutu.disabled = !goster;
+                    if (goster) { gorunen++; if (hepsiniSec) kutu.checked = true; }
+                    else kutu.checked = false;
+                });
+                uyari.classList.toggle('d-none', !ders.value || gorunen > 0);
+            }
+            ders.addEventListener('change', () => guncelle(true));
+            guncelle(false);
+        })();
+    </script>
+}

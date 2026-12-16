@@ -70,8 +70,8 @@ public class DashboardController : AdminBaseController
             {
                 d.Code,
                 d.Name,
-                OgrenciSayisi = d.Enrollments.Count,
-                OdevSayisi = d.Assignments.Count,
+                // Beklenen teslim: her ödev için, ödevin verildiği sınıflardaki öğrenci sayısı
+                BeklenenTeslim = d.Assignments.SelectMany(o => o.Classrooms).SelectMany(ac => ac.Classroom.Students).Count(),
                 TeslimSayisi = d.Assignments.SelectMany(o => o.Submissions).Count()
             })
             .ToListAsync();
@@ -91,8 +91,8 @@ public class DashboardController : AdminBaseController
                 kod = d.Code,
                 ad = d.Name,
                 teslim = d.TeslimSayisi,
-                // Kayıtlı her öğrencinin her ödevi teslim etmesi beklenir
-                eksik = Math.Max(0, d.OgrenciSayisi * d.OdevSayisi - d.TeslimSayisi)
+                // Ödevin verildiği sınıflardaki her öğrencinin teslim etmesi beklenir
+                eksik = Math.Max(0, d.BeklenenTeslim - d.TeslimSayisi)
             }),
             durumlar = new
             {

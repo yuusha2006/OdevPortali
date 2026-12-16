@@ -67,7 +67,7 @@ public class DuyuruController : AdminBaseController
         if (model.DersId is int dersId)
         {
             var ders = await _uow.Courses.Query().Where(d => d.Id == dersId)
-                .Select(d => new { d.Code, Ogrenciler = d.Enrollments.Select(k => k.StudentId).ToList() })
+                .Select(d => new { d.Code, Ogrenciler = d.Classrooms.SelectMany(cc => cc.Classroom.Students.Select(s => s.Id)).ToList() })
                 .FirstAsync();
             await _bildirim.YeniDuyuruAsync(ders.Ogrenciler, model.Baslik.Trim(), ders.Code);
         }

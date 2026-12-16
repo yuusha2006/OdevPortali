@@ -20,7 +20,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int,
 
     // Users ve Roles DbSet'leri IdentityDbContext'ten gelir
     public DbSet<Course> Courses => Set<Course>();
-    public DbSet<Enrollment> Enrollments => Set<Enrollment>();
+    public DbSet<Classroom> Classrooms => Set<Classroom>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<Announcement> Announcements => Set<Announcement>();
@@ -88,21 +88,41 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int,
              .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- Enrollment (DersKayitlari, çoka-çok) ----------
-        modelBuilder.Entity<Enrollment>(e =>
+        // ---------- Classroom (Siniflar) ----------
+        modelBuilder.Entity<Classroom>(e =>
         {
-            e.ToTable("DersKayitlari");
-            e.Property(x => x.CourseId).HasColumnName("DersId");
-            e.Property(x => x.StudentId).HasColumnName("OgrenciId");
-            e.HasIndex(x => new { x.CourseId, x.StudentId }).IsUnique();
-            e.HasOne(x => x.Course)
-             .WithMany(c => c.Enrollments)
-             .HasForeignKey(x => x.CourseId)
-             .OnDelete(DeleteBehavior.Cascade);
-            e.HasOne(x => x.Student)
-             .WithMany(u => u.Enrollments)
-             .HasForeignKey(x => x.StudentId)
+            e.ToTable("Siniflar");
+            e.Property(x => x.Name).HasColumnName("Ad");
+            e.Property(x => x.Description).HasColumnName("Aciklama");
+            e.HasIndex(x => x.Name).IsUnique();
+            // Öğrencinin sınıfı; içinde öğrenci olan sınıf silinemez
+            e.HasMany(x => x.Students)
+             .WithOne(u => u.Classroom)
+             .HasForeignKey(u => u.ClassroomId)
              .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<AppUser>().Property(x => x.ClassroomId).HasColumnName("SinifId");
+
+        // ---------- CourseClassroom (DersSiniflari, çoka-çok) ----------
+        modelBuilder.Entity<CourseClassroom>(e =>
+        {
+            e.ToTable("DersSiniflari");
+            e.HasKey(x => new { x.CourseId, x.ClassroomId });
+            e.Property(x => x.CourseId).HasColumnName("DersId");
+            e.Property(x => x.ClassroomId).HasColumnName("SinifId");
+            e.HasOne(x => x.Course).WithMany(c => c.Classrooms).HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Classroom).WithMany(s => s.Courses).HasForeignKey(x => x.ClassroomId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------- AssignmentClassroom (OdevSiniflari, çoka-çok) ----------
+        modelBuilder.Entity<AssignmentClassroom>(e =>
+        {
+            e.ToTable("OdevSiniflari");
+            e.HasKey(x => new { x.AssignmentId, x.ClassroomId });
+            e.Property(x => x.AssignmentId).HasColumnName("OdevId");
+            e.Property(x => x.ClassroomId).HasColumnName("SinifId");
+            e.HasOne(x => x.Assignment).WithMany(a => a.Classrooms).HasForeignKey(x => x.AssignmentId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Classroom).WithMany(s => s.Assignments).HasForeignKey(x => x.ClassroomId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // ---------- Assignment (Odevler) ----------

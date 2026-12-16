@@ -29,6 +29,14 @@
                     <span asp-validation-for="OgrenciNo" class="text-danger small"></span>
                 </div>
                 <div class="col-12">
+                    <label asp-for="SinifId" class="form-label"></label>
+                    <select asp-for="SinifId" asp-items="ViewBag.Siniflar" class="form-select">
+                        <option value="">-- Sınıfını seç --</option>
+                    </select>
+                    <div class="form-text">Sınıfına açılan derslere kendiliğinden kayıtlı olursun.</div>
+                    <span asp-validation-for="SinifId" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
                     <label asp-for="Email" class="form-label"></label>
                     <input asp-for="Email" class="form-control" autocomplete="username" />
                     <span asp-validation-for="Email" class="text-danger small"></span>

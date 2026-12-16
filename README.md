@@ -20,17 +20,19 @@
 
 Projede üç sistem rolü var. Admin ve Öğretmen **yönetim panelini**, Öğrenci **genel arayüzü** kullanır. Admin, **Roller ve yetkiler** sayfasından yeni roller (ör. "Asistan") oluşturup her role hangi panel sayfalarını kullanabileceğini yetki kutucuklarıyla verebilir.
 
+**Sınıf mantığı:** Her öğrenci bir sınıfa aittir (ör. "Bilgisayar Müh. 2-A"). Bir ders bir veya birden fazla sınıfa açılır; öğrenci, sınıfına açılan derslere kendiliğinden kayıtlıdır. Öğretmen ödevi dersin bütün sınıflarına ya da yalnızca seçtiği sınıflara verir. Öğretmen bir dersin öğrencilerine veya bir ödevin teslimlerine bakarken önce sınıf seçer ve yalnızca o sınıfı görür. Öğrenci de yalnızca kendi sınıfına verilen ödevleri görür.
+
 | Rol | Yapabildikleri |
 |---|---|
-| **Admin** | Kullanıcıları yönetir: öğretmen hesabı açar, rol atar, hesabı aktif/pasif yapar. Rolleri ve rollerin yetkilerini yönetir. Bütün dersleri, ödevleri ve duyuruları yönetir. Siteye genel duyuru yayınlar. |
-| **Öğretmen** | Yalnızca kendi derslerini yönetir. Ödev yayınlar (açıklama, ek dosya, teslim tarihi, kabul edilen dosya türleri, boyut sınırı, geç teslim izni). Teslimleri indirir, teslim etmeyen öğrencileri görür, puan ve geri bildirim verir. Eksik bir teslimi açıklamasıyla birlikte öğrenciye iade edebilir. Ders duyurusu yayınlar. |
-| **Öğrenci** | Kayıt olur, öğretmenin verdiği ders koduyla derse katılır. Ödevlerini filtreler (bekleyen, teslim edilen, kaçırılan) ve kalan süreyi görür. Dosyasını sürükle-bırak ile yükler, not verilene kadar değiştirebilir. İade edilen teslimi düzeltip yeniden yükler. **Notlarım** sayfasında bütün notlarını, ders ortalamalarını ve genel ortalamasını görür. |
+| **Admin** | Sınıfları oluşturur ve öğrencileri sınıflara atar. Kullanıcıları yönetir: öğretmen hesabı açar, rol atar, hesabı aktif/pasif yapar. Rolleri ve rollerin yetkilerini yönetir. Bütün dersleri, ödevleri ve duyuruları yönetir. Siteye genel duyuru yayınlar. |
+| **Öğretmen** | Yalnızca kendi derslerini yönetir ve derslerini sınıflara açar. Ödevi seçtiği sınıflara yayınlar (açıklama, ek dosya, teslim tarihi, kabul edilen dosya türleri, boyut sınırı, geç teslim izni). Teslimleri indirir, teslim etmeyen öğrencileri görür, puan ve geri bildirim verir. Eksik bir teslimi açıklamasıyla birlikte öğrenciye iade edebilir. Ders duyurusu yayınlar. |
+| **Öğrenci** | Kayıt olurken sınıfını seçer; sınıfına açılan derslere kendiliğinden kayıtlı olur. Ödevlerini filtreler (bekleyen, teslim edilen, kaçırılan) ve kalan süreyi görür. Dosyasını sürükle-bırak ile yükler, not verilene kadar değiştirebilir. İade edilen teslimi düzeltip yeniden yükler. **Notlarım** sayfasında bütün notlarını, ders ortalamalarını ve genel ortalamasını görür. |
 
 Bütün roller **Profilim** sayfasından adlarını güncelleyebilir ve mevcut şifrelerini doğrulayarak şifrelerini değiştirebilir. Yönetim panelinin genel bakış sayfasında ders başına teslim durumu ve teslimlerin dağılımı grafiklerle (Chart.js) gösterilir.
 
 Piyasadaki örneklerden (Google Classroom, Moodle, Canvas) alınan özellikler:
 
-- Ders koduyla derse katılma (Classroom'daki sınıf kodu gibi)
+- Sınıf (şube) bazında ders açma, ödev verme ve teslimleri sınıf sınıf görme (Moodle'daki "group" yapısı)
 - Teslim etmeyen öğrenci listesi ve teslim oranı (Moodle)
 - Geç teslim işareti ve isteğe bağlı geç teslim izni
 - Dosya türü ve boyut sınırı
@@ -141,6 +143,7 @@ Projedeki migration'lar (sırasıyla uygulanır, SSMS'te `__EFMigrationsHistory`
 | `IdentityGecisi` | Kullanıcıları Identity tablolarına (`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles` ...) taşır. Mevcut kullanıcılar, şifre hash'leri ve roller veri kaybı olmadan aktarılır. |
 | `RolYetkileri` | Öğretmen rolünün varsayılan yetkilerini `AspNetRoleClaims` tablosuna ekler |
 | `Bildirimler` | Bildirim geçmişi için `Bildirimler` tablosu |
+| `Siniflar` | `Siniflar`, `DersSiniflari`, `OdevSiniflari` tabloları ve öğrencinin `SinifId` sütunu. Mevcut öğrenciler tek bir sınıfa toplanır, dersler ve ödevler bu sınıfa bağlanır; sonra eski `DersKayitlari` tablosu kaldırılır. |
 
 Bir migration'ı geri almak için önceki migration'ın adı verilir (ör. `dotnet ef database update RolYetkileri`); `Down` metodu çalışır.
 
@@ -170,12 +173,12 @@ Veritabanı boşsa uygulama aşağıdaki hesapları oluşturur. Bilgiler `appset
 | Öğretmen | `ogretmen@odevportali.test` | `Demo123!` |
 | Öğrenci | `ogrenci@odevportali.test` | `Demo123!` |
 
-Bunlara ek olarak `BSM301 - İnternet Programcılığı` dersi, bu derse kayıtlı demo öğrenci, örnek bir ödev ve bir duyuru oluşturulur.
+Bunlara ek olarak `Bilgisayar Müh. 2-A` sınıfı, bu sınıfa açılan `BSM301 - İnternet Programcılığı` dersi, sınıftaki demo öğrenci, örnek bir ödev ve bir duyuru oluşturulur.
 
 Tanıtım için ayrıca zengin örnek veri eklenir (`Data/DemoVeriSeeder.cs`, yalnızca bir kez çalışır):
 
-- İkinci öğretmen `ayse.kaya@odevportali.test` ve 10 öğrenci (ör. `elif.yilmaz@odevportali.test`, `kaan.aslan@odevportali.test`). Şifreleri yukarıdakiyle aynıdır.
-- İki ders daha: `BSM302 - Veritabanı Yönetim Sistemleri` ve `BSM205 - Nesneye Dayalı Programlama`
+- İkinci sınıf `Bilgisayar Müh. 2-B`, ikinci öğretmen `ayse.kaya@odevportali.test` ve 10 öğrenci: ilk 5 öğrenci 2-A, son 5 öğrenci 2-B sınıfında (ör. 2-A: `elif.yilmaz@odevportali.test`, 2-B: `kaan.aslan@odevportali.test`). Şifreleri yukarıdakiyle aynıdır.
+- İki ders daha: `BSM302 - Veritabanı Yönetim Sistemleri` (yalnızca 2-A) ve `BSM205 - Nesneye Dayalı Programlama` (yalnızca 2-B). BSM301 iki sınıfa açıktır; "Bootstrap ile Sayfa Tasarımı" ödevi iki sınıfa, "Responsive Menü" ödevi yalnızca 2-B'ye verilmiştir.
 - Süresi dolmuş ve açık ödevler; zamanında, geç, notlandırılmış ve iade edilmiş teslimler. Her teslimin indirilebilir örnek bir PDF dosyası vardır.
 
 ## Proje yapısı
@@ -183,19 +186,19 @@ Tanıtım için ayrıca zengin örnek veri eklenir (`Data/DemoVeriSeeder.cs`, ya
 ```
 OdevPortali/
 ├── Areas/Admin/                  Yönetim paneli (yetkiye göre)
-│   ├── Controllers/              AdminBase, Dashboard, Ders, Odev, Teslim, Duyuru, Kullanici, Rol
+│   ├── Controllers/              AdminBase, Dashboard, Ders, Odev, Teslim, Duyuru, Sinif, Kullanici, Rol
 │   └── Views/                    _AdminLayout ve sayfalar
 ├── Controllers/                  Genel arayüz: Home, Account, Ogrenci, Bildirim
 ├── Data/
 │   ├── AppDbContext.cs           IdentityDbContext, DbSet'ler ve Fluent API ayarları
 │   ├── DbSeeder.cs               Migration uygulama ve demo veriler (UserManager ile)
-│   └── Migrations/               Initial, IdentityGecisi, RolYetkileri, Bildirimler
+│   └── Migrations/               Initial, IdentityGecisi, RolYetkileri, Bildirimler, Siniflar
 ├── Extensions/                   ClaimsPrincipal yardımcıları (GetUserId, YetkisiVar)
 ├── Hubs/                         BildirimHub (SignalR)
 ├── Models/
 │   ├── PagedList.cs              Sayfalama sonucu (kayıtlar + sayfa bilgisi)
 │   ├── Yetkiler.cs               Panel yetkilerinin listesi
-│   ├── Entities/                 AppUser, AppRole, AppUserRole, Course, Enrollment, Assignment, Submission, Announcement, Notification
+│   ├── Entities/                 AppUser, AppRole, AppUserRole, Classroom (+ CourseClassroom, AssignmentClassroom), Course, Assignment, Submission, Announcement, Notification
 │   └── ViewModels/               Form ve ekran modelleri
 ├── Repositories/
 │   ├── Abstract/                 IRepository<T>, IUserRepository, ICourseRepository, IAssignmentRepository, ISubmissionRepository, IUnitOfWork
@@ -217,8 +220,11 @@ erDiagram
     AspNetRoles ||--o{ AspNetUserRoles : ""
     AspNetRoles ||--o{ AspNetRoleClaims : "yetkileri"
     AspNetUsers ||--o{ Ders : "öğretmeni"
-    AspNetUsers ||--o{ DersKayit : "öğrencisi"
-    Ders ||--o{ DersKayit : ""
+    Sinif ||--o{ AspNetUsers : "öğrencileri"
+    Sinif ||--o{ DersSinif : ""
+    Ders ||--o{ DersSinif : "açık olduğu sınıflar"
+    Sinif ||--o{ OdevSinif : ""
+    Odev ||--o{ OdevSinif : "verildiği sınıflar"
     Ders ||--o{ Odev : ""
     Odev ||--o{ Teslim : ""
     AspNetUsers ||--o{ Teslim : "teslim eden"
@@ -236,6 +242,7 @@ erDiagram
         string AdSoyad
         string OgrenciNo UK
         bool AktifMi
+        int SinifId FK "öğrencinin sınıfı"
     }
     AspNetRoles {
         int Id PK "1 Admin, 2 Teacher, 3 Student"
@@ -268,10 +275,18 @@ erDiagram
         bool AktifMi
         int OgretmenId FK
     }
-    DersKayit {
+    Sinif {
         int Id PK
-        int DersId FK
-        int OgrenciId FK
+        string Ad UK "ör. Bilgisayar Müh. 2-A"
+        string Aciklama
+    }
+    DersSinif {
+        int DersId PK, FK
+        int SinifId PK, FK
+    }
+    OdevSinif {
+        int OdevId PK, FK
+        int SinifId PK, FK
     }
     Odev {
         int Id PK
@@ -314,7 +329,8 @@ Diyagram veritabanındaki tablo ve sütun adlarını gösterir. Koddaki sınıf 
 | `AppRole` | `AspNetRoles` | `Description` → `Aciklama` |
 | `Notification` | `Bildirimler` | `UserId` → `KullaniciId`, `Message` → `Mesaj`, `IsRead` → `OkunduMu` |
 | `Course` | `Dersler` | `Code` → `Kod`, `TeacherId` → `OgretmenId` |
-| `Enrollment` | `DersKayitlari` | `CourseId` → `DersId`, `StudentId` → `OgrenciId` |
+| `Classroom` | `Siniflar` | `Name` → `Ad`, `Description` → `Aciklama`; öğrencinin `ClassroomId` → `SinifId` |
+| `CourseClassroom` / `AssignmentClassroom` | `DersSiniflari` / `OdevSiniflari` | `CourseId` → `DersId`, `AssignmentId` → `OdevId`, `ClassroomId` → `SinifId` |
 | `Assignment` | `Odevler` | `Title` → `Baslik`, `DueDate` → `TeslimTarihi` |
 | `Submission` | `Teslimler` | `SubmittedAt` → `TeslimTarihi`, `Score` → `Puan`, `Status` → `Durum` |
 | `Announcement` | `Duyurular` | `Title` → `Baslik`, `AuthorId` → `YazarId` |
@@ -322,7 +338,8 @@ Diyagram veritabanındaki tablo ve sütun adlarını gösterir. Koddaki sınıf 
 Önemli kısıtlar:
 
 - Kullanıcı adı (e-posta) ve `Ders.Kod` benzersizdir; e-posta tekrarını ayrıca Identity engeller (`RequireUniqueEmail`). `OgrenciNo` boş değilse benzersizdir (filtreli index).
-- `(DersId, OgrenciId)` ve `(OdevId, OgrenciId)` ikilileri benzersizdir. Bir öğrenci bir derse bir kez kaydolur, bir ödeve tek teslim kaydı olur. Yeniden yükleme mevcut kaydı günceller.
+- `Sinif.Ad` benzersizdir. `DersSiniflari` ve `OdevSiniflari` tablolarının birincil anahtarı ikilidir (`DersId, SinifId` / `OdevId, SinifId`). `(OdevId, OgrenciId)` benzersizdir: bir öğrencinin bir ödeve tek teslim kaydı olur, yeniden yükleme mevcut kaydı günceller.
+- İçinde öğrenci olan sınıf silinemez (`Restrict`). Sınıf silinince ders ve ödev bağlantıları da silinir (`Cascade`).
 - SQL Server'daki çoklu cascade yolu hatasını önlemek için kullanıcıya bağlı ilişkilerde `Restrict`, ders ve ödev altındaki kayıtlarda `Cascade` kullanılır.
 
 ## İş paketleri
@@ -331,7 +348,7 @@ Diyagram veritabanındaki tablo ve sütun adlarını gösterir. Koddaki sınıf 
 |---|---|---|
 | Veritabanının tasarımı | Vize | `Models/Entities`, `Data/AppDbContext.cs` (Fluent API), yukarıdaki ER diyagramı |
 | Model ve ViewModel'lerin oluşturulması | Vize | `Models/Entities`, `Models/ViewModels` |
-| Veritabanı bağlantısı ve migration | Vize | `appsettings.json`, `Data/Migrations` (4 migration), `DbSeeder` |
+| Veritabanı bağlantısı ve migration | Vize | `appsettings.json`, `Data/Migrations` (5 migration), `DbSeeder` |
 | Repository yapısının oluşturulması | Vize | `Repositories/Abstract`, `Repositories/Concrete`, `Program.cs` içindeki DI kayıtları |
 | Yönetici (Admin) panelin tasarımı | Vize | `Areas/Admin/Views/Shared/_AdminLayout.cshtml` |
 | Cookie bazlı oturum açma ve yetkilendirme | Vize | `Program.cs` (`ConfigureApplicationCookie` ve politikalar), `AccountController` |
@@ -342,6 +359,7 @@ Diyagram veritabanındaki tablo ve sütun adlarını gösterir. Koddaki sınıf 
 | Yönetici panelinde SignalR kullanımı | Final | `Hubs/BildirimHub.cs`, `Services/BildirimService.cs`, `wwwroot/js/canli.js`; canlı sayaçlar, yeni teslim bildirimi, çevrimiçi kullanıcılar |
 | ASP.NET Identity üyelik sistemi | Final | `AppUser : IdentityUser<int>`, `AppDbContext : IdentityDbContext`, `UserManager` / `SignInManager`, `IdentityGecisi` migration'ı |
 | Rol (yetki) yönetimi | Final | `Areas/Admin/Controllers/RolController.cs`, `Models/Yetkiler.cs`, `AspNetRoleClaims`, yetki politikaları |
+| Sınıf mantığı (hocanın isteği) | Final | `Classroom`, `SinifController`; ders formunda sınıf seçimi, ödev formunda sınıf seçimi, teslimler ve ders öğrencileri sayfasında sınıf sekmeleri |
 | Kodların GitHub'a yüklenmesi ve güncellenmesi | Vize + Final | Bu depo |
 
 ## Ekran görüntüleri

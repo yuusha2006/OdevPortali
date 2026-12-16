@@ -19,7 +19,8 @@ public class Course : BaseEntity
     public int TeacherId { get; set; }
     public AppUser Teacher { get; set; } = null!;
 
-    public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
+    /// <summary>Dersin açık olduğu sınıflar. Bu sınıflardaki öğrenciler derse kayıtlı sayılır.</summary>
+    public ICollection<CourseClassroom> Classrooms { get; set; } = new List<CourseClassroom>();
     public ICollection<Assignment> Assignments { get; set; } = new List<Assignment>();
     public ICollection<Announcement> Announcements { get; set; } = new List<Announcement>();
 }

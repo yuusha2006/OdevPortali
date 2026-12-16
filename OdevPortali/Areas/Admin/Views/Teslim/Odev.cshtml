@@ -7,6 +7,31 @@
 @* SignalR: bu ödeve yeni teslim gelirse burada "yenile" uyarısı çıkar *@
 <div data-canli-odev="@o.Id"></div>
 
+@* Sınıf sekmeleri: öğretmen ödevin verildiği sınıflardan birini seçer, yalnızca o sınıfın öğrencileri listelenir *@
+@if (Model.Siniflar.Any())
+{
+    <ul class="nav nav-pills mb-3 gap-1" aria-label="Sınıflar">
+        @foreach (var s in Model.Siniflar)
+        {
+            var secili = s.Id == Model.SeciliSinifId;
+            <li class="nav-item">
+                <a class="nav-link @(secili ? "active" : "")" aria-current="@(secili ? "page" : null)"
+                   asp-action="Odev" asp-route-id="@o.Id" asp-route-sinifId="@s.Id">
+                    @s.Ad <span class="badge @(secili ? "text-bg-light" : "text-bg-secondary") ms-1">@s.OgrenciSayisi</span>
+                </a>
+            </li>
+        }
+        @if (Model.Siniflar.Count > 1)
+        {
+            var tumu = Model.SeciliSinifId is null;
+            <li class="nav-item">
+                <a class="nav-link @(tumu ? "active" : "")" aria-current="@(tumu ? "page" : null)"
+                   asp-action="Odev" asp-route-id="@o.Id" asp-route-tumu="true">Tüm sınıflar</a>
+            </li>
+        }
+    </ul>
+}
+
 <div class="row g-3 mb-4">
     <div class="col-md-6">
         <div class="card h-100">
@@ -35,14 +60,17 @@
             <tbody>
                 @if (!Model.Satirlar.Any())
                 {
-                    <tr><td colspan="6" class="text-center text-muted py-4">Bu derse kayıtlı öğrenci yok.</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted py-4">Bu sınıfta öğrenci yok.</td></tr>
                 }
                 @foreach (var s in Model.Satirlar)
                 {
                     var t = s.Teslim;
                     <tr>
                         <td>@s.OgrenciNo</td>
-                        <td>@s.AdSoyad</td>
+                        <td>
+                            @s.AdSoyad
+                            @if (Model.SeciliSinifId is null) { <div class="small text-secondary">@s.SinifAdi</div> }
+                        </td>
                         @if (t is null)
                         {
                             <td colspan="4"><span class="badge text-bg-light text-danger border">Teslim etmedi</span></td>

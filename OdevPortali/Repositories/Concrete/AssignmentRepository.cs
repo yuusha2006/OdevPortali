@@ -12,6 +12,7 @@ public class AssignmentRepository : Repository<Assignment>, IAssignmentRepositor
     public async Task<Assignment?> GetDetailsAsync(int id) =>
         await _dbSet.Include(a => a.Course).ThenInclude(c => c.Teacher)
                     .Include(a => a.Submissions)
+                    .Include(a => a.Classrooms)
                     .FirstOrDefaultAsync(a => a.Id == id);
 
     public async Task<List<Assignment>> GetAllWithCourseAsync(int? teacherId = null)
@@ -23,7 +24,8 @@ public class AssignmentRepository : Repository<Assignment>, IAssignmentRepositor
     }
 
     public async Task<List<Assignment>> GetStudentAssignmentsAsync(int studentId) =>
-        await _dbSet.Where(a => a.Course.Enrollments.Any(e => e.StudentId == studentId)
+        // Öğrenci, sınıfına verilmiş ödevleri görür (ödevin sınıfları arasında öğrencinin sınıfı var mı?)
+        await _dbSet.Where(a => a.Classrooms.Any(ac => ac.Classroom.Students.Any(s => s.Id == studentId))
                                 && a.PublishedAt <= DateTime.Now)
                     .Include(a => a.Course)
                     .Include(a => a.Submissions.Where(s => s.StudentId == studentId))

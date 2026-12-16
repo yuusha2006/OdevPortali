@@ -28,6 +28,13 @@ public class KullaniciFormViewModel
     [ValidateNever]
     public List<SelectListItem> Roller { get; set; } = new();
 
+    /// <summary>Öğrencinin sınıfı; öğrenci, sınıfına açılan derslere kendiliğinden kayıtlı olur.</summary>
+    [Display(Name = "Sınıf")]
+    public int? SinifId { get; set; }
+
+    [ValidateNever]
+    public List<SelectListItem> Siniflar { get; set; } = new();
+
     [StringLength(20)]
     [Display(Name = "Öğrenci No")]
     public string? OgrenciNo { get; set; }

@@ -29,6 +29,9 @@ public class Assignment : BaseEntity
     public int CourseId { get; set; }
     public Course Course { get; set; } = null!;
 
+    /// <summary>Ödevin verildiği sınıflar (dersin sınıflarından seçilir). Yalnızca bu sınıflardaki öğrenciler görür.</summary>
+    public ICollection<AssignmentClassroom> Classrooms { get; set; } = new List<AssignmentClassroom>();
+
     public ICollection<Submission> Submissions { get; set; } = new List<Submission>();
 
     public bool IsOverdue => DateTime.Now > DueDate;
