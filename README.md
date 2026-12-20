@@ -364,22 +364,52 @@ Diyagram veritabanındaki tablo ve sütun adlarını gösterir. Koddaki sınıf 
 
 ## Ekran görüntüleri
 
-**Öğrenci ana sayfası:** sıradaki teslim, yaklaşan ödevler ve son notlar
+Görüntüler demo verisiyle alınmıştır: 2-A ve 2-B sınıfları, öğretmen hesabı ve iki sınıftan öğrenciler.
+
+### Öğrenci arayüzü
+
+**Ana sayfa:** sıradaki teslim, bekleyen ödevler (iade edilenler dahil), son notlar ve duyurular
 
 ![Öğrenci ana sayfası](docs/ekranlar/ogrenci-ana-sayfa.jpg)
 
-**Ödev teslimi:** canlı geri sayım ve sürükle-bırak dosya alanı
+**Ödev teslimi:** canlı geri sayım ve sürükle-bırak dosya alanı (AJAX, ilerleme çubuklu)
 
 ![Ödev teslimi](docs/ekranlar/ogrenci-teslim.jpg)
+
+**Derslerim:** öğrencinin sınıfı ve sınıfına açılan dersler
+
+![Derslerim](docs/ekranlar/ogrenci-derslerim.jpg)
 
 **Not ve geri bildirim**
 
 ![Not ve geri bildirim](docs/ekranlar/ogrenci-not.jpg)
 
-**Yönetim paneli: genel bakış**
+**Bildirimlerim:** SignalR ile anında gelen bildirimlerin kaydı, menüde okunmamış sayısı
 
-![Yönetim paneli](docs/ekranlar/admin-genel-bakis.jpg)
+![Bildirimlerim](docs/ekranlar/ogrenci-bildirimler.jpg)
 
-**Yönetim paneli: bir ödevin teslimleri ve AJAX notlandırma**
+### Yönetim paneli
+
+**Genel bakış:** canlı sayaçlar, çevrimiçi kullanıcılar, grafikler (SignalR ile sayfa yenilenmeden güncellenir)
+
+![Genel bakış](docs/ekranlar/admin-genel-bakis.jpg)
+
+**Bir ödevin teslimleri, sınıf sekmeleriyle:** öğretmen yalnızca seçtiği sınıfın öğrencilerini görür; notlandırma ve iade AJAX ile yapılır
 
 ![Teslimler](docs/ekranlar/admin-teslimler.jpg)
+
+**Dersin öğrencileri, sınıf sınıf**
+
+![Ders öğrencileri](docs/ekranlar/admin-ders-siniflar.jpg)
+
+**Ödev formu:** ödevin verileceği sınıflar seçilir
+
+![Ödev formu](docs/ekranlar/admin-odev-sinif-secimi.jpg)
+
+**Sınıflar**
+
+![Sınıflar](docs/ekranlar/admin-siniflar.jpg)
+
+**Rol ve yetki yönetimi:** her role yetki kutucuklarıyla izin verilir (AspNetRoleClaims)
+
+![Rol ve yetkiler](docs/ekranlar/admin-rol-yetkiler.jpg)
