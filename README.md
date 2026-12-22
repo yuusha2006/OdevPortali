@@ -5,6 +5,10 @@
 
 ![Karşılama sayfası](docs/ekranlar/karsilama.jpg)
 
+**Tanıtım videosu:** [YouTube'da izle](https://youtu.be/sPxFEy3EzT0)
+
+[![Tanıtım videosu](https://img.youtube.com/vi/sPxFEy3EzT0/hqdefault.jpg)](https://youtu.be/sPxFEy3EzT0)
+
 ## İçindekiler
 
 - [Özellikler](#özellikler)
